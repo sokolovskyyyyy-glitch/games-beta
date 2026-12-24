@@ -1820,9 +1820,14 @@ window.GAME_DEBUG = {
 </script>
 <script>
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').then((r) => {
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
-}).catch(() => {});
+if ('serviceWorker' in navigator && /^http/.test(location.protocol)) {
+  // вышла новая сборка, а игрок только что открыл страницу со старой из кэша — сразу показываем новую (один раз, только в первые 20 секунд)
+  const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let once = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once && Date.now() - t0 < 20000) { once = true; location.reload(); } });
+  navigator.serviceWorker.register('./sw.js').then((r) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+}
 </script>
 </body>
 </html>

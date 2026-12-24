@@ -326,7 +326,7 @@ function setupInput() {
     const r = topRegion(x, y);
     if (r) ui.pressed = r; else if (now < ui.calm) { ui.pressed = null; ptr.down = false; } else { ui.pressed = null; if (!modals.length && scene && scene.onDown) scene.onDown(x, y); }
   });
-  for (const ev of ['click', 'touchend', 'pointerup']) window.addEventListener(ev, () => AudioSys.unlock(), { passive: true });
+  for (const ev of ['pointerdown', 'mousedown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => AudioSys.unlock(), { passive: true, capture: true }); // любой жест, в том числе мимо поля
   canvas.addEventListener('pointermove', (e) => {
     if (e.isPrimary === false) return;
     const [x, y] = evPos(e); ptr.x = x; ptr.y = y; ptr.mouse = e.pointerType === 'mouse';
@@ -397,17 +397,24 @@ function setScene(s) { scene = s; if (typeof _toast !== 'undefined') _toast = nu
 // ---- src/02_audio.js ----
 // ===== Звук: синтез на WebAudio, без файлов =====
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const MUSIC_VOL = 1.4, SFX_VOL = 1.7;
 const AudioSys = {
   ac: null, master: null, mGain: null, sGain: null, noiseBuf: null,
-  musicOn: true, sfxOn: true, mood: 'world', nextT: 0, step: 0, mel: 3,
-  unlock() {
+  musicOn: true, sfxOn: true, mood: 'world', nextT: 0, step: 0, mel: 3, seenT: -1, seenAt: 0,
+  unlock() { // зовётся на каждом жесте: мышь, касание, клавиша
+    const wall = performance.now();
+    if (this.ac && this.ac.state === 'running') {
+      if (this.ac.currentTime !== this.seenT) { this.seenT = this.ac.currentTime; this.seenAt = wall; }
+      else if (wall - this.seenAt > 1000) { try { this.ac.close(); } catch (e) { /* ok */ } this.ac = null; this.seenT = -1; this.nextT = 0; } // «работает», а часы стоят (сменились наушники, завис вывод) — заводим звук заново
+    }
     if (!this.ac) {
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         const ac = (this.ac = new AC());
-        this.master = ac.createGain(); this.master.gain.value = 0.9; this.master.connect(ac.destination);
+        this.master = ac.createGain(); this.master.gain.value = 0.9;
+        const cp = ac.createDynamicsCompressor(); cp.threshold.value = -12; cp.knee.value = 10; cp.ratio.value = 8; cp.attack.value = 0.004; cp.release.value = 0.18; this.master.connect(cp); cp.connect(ac.destination); // громче, но без хрипа, когда звуков много
         this.sGain = ac.createGain(); this.sGain.connect(this.master);
-        this.mGain = ac.createGain(); this.mGain.gain.value = 0.55;
+        this.mGain = ac.createGain(); this.mGain.gain.value = MUSIC_VOL;
         const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
         this.mGain.connect(lp); lp.connect(this.master);
         const len = ac.sampleRate, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -418,11 +425,11 @@ const AudioSys = {
     }
     if (this.ac && this.ac.state !== 'running' && !document.hidden) { const p = this.ac.resume(); if (p && p.catch) p.catch(() => {}); }
   },
-  pause(on) { if (!this.ac) return; const p = on ? this.ac.suspend() : this.ac.resume(); if (p && p.catch) p.catch(() => {}); },
+  pause(on) { this.seenT = -1; if (!this.ac) return; const p = on ? this.ac.suspend() : this.ac.resume(); if (p && p.catch) p.catch(() => {}); },
   apply() {
     if (!this.ac) return;
-    this.sGain.gain.value = this.sfxOn ? 1 : 0;
-    this.mGain.gain.value = this.musicOn ? 0.55 : 0;
+    this.sGain.gain.value = this.sfxOn ? SFX_VOL : 0;
+    this.mGain.gain.value = this.musicOn ? MUSIC_VOL : 0;
   },
   tone(o) {
     const ac = this.ac; if (!ac || ac.state !== 'running') return;
@@ -453,6 +460,7 @@ const AudioSys = {
     this.tone({ f: f * 2, at, dur: dur * 0.5, vol: vol * 0.25, dest: this.mGain, a: 0.004 });
     this.tone({ f: f * 3.01, at, dur: dur * 0.2, vol: vol * 0.1, dest: this.mGain, a: 0.003 });
   },
+  hello() { if (this.ac) [72, 76, 79].forEach((n, i) => this.epiano(midi(n), this.ac.currentTime + 0.03 + i * 0.09, 0.7, 0.09)); }, // музыку включили — слышно сразу
   tick() {
     const ac = this.ac;
     if (!ac || !this.musicOn || ac.state !== 'running') return;
@@ -4504,8 +4512,8 @@ function toggleRow(id, x, y, w, label, on, cb) {
   ctx.beginPath(); ctx.arc(x + w - 96 + (on ? 68 : 24), y, 17, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
 }
 function soundToggles(x, y, w) {
-  toggleRow('tgMusic', x, y, w, 'Музыка', Save.d.music, () => { Save.d.music = !Save.d.music; AudioSys.musicOn = Save.d.music; AudioSys.apply(); Save.write(); });
-  toggleRow('tgSfx', x, y + 64, w, 'Звуки', Save.d.sfx, () => { Save.d.sfx = !Save.d.sfx; AudioSys.sfxOn = Save.d.sfx; AudioSys.apply(); Save.write(); });
+  toggleRow('tgMusic', x, y, w, 'Музыка', Save.d.music, () => { Save.d.music = !Save.d.music; AudioSys.musicOn = Save.d.music; AudioSys.apply(); if (Save.d.music) AudioSys.hello(); Save.write(); });
+  toggleRow('tgSfx', x, y + 64, w, 'Звуки', Save.d.sfx, () => { Save.d.sfx = !Save.d.sfx; AudioSys.sfxOn = Save.d.sfx; AudioSys.apply(); if (Save.d.sfx) sfx.pickup(); Save.write(); });
   toggleRow('tgHap', x, y + 128, w, 'Вибрация', Save.d.haptic, () => { Save.d.haptic = !Save.d.haptic; Platform.hapticOn = Save.d.haptic; Save.write(); Platform.haptic('medium'); });
 }
 function langSwitch(x, y, w) {

@@ -1,6 +1,6 @@
 // Игра без сети. Версия — хеш содержимого, её ставит web/build.py: новая сборка = новый кэш.
 const PREFIX = 'game-vernissage-' + new URL(self.registration.scope).pathname + '-';
-const CACHE = PREFIX + '9e085c963d44';
+const CACHE = PREFIX + '4ed82824dd18';
 const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

@@ -5184,6 +5184,7 @@ boot();
 })();
 </script>
 <script>
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').then((r) => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
 }).catch(() => {});

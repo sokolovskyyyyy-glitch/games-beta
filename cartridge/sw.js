@@ -1,6 +1,6 @@
 // Игра без сети. Версия — хеш содержимого, её ставит web/build.py: новая сборка = новый кэш.
 const PREFIX = 'game-cartridge-' + new URL(self.registration.scope).pathname + '-';
-const CACHE = PREFIX + '6fceb1339abe';
+const CACHE = PREFIX + '992530be3d48';
 const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

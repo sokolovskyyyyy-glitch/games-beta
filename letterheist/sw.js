@@ -1,6 +1,6 @@
 // Игра без сети. Версия — хеш содержимого, её ставит web/build.py: новая сборка = новый кэш.
 const PREFIX = 'game-letterheist-' + new URL(self.registration.scope).pathname + '-';
-const CACHE = PREFIX + 'a72c8918c4fb';
+const CACHE = PREFIX + '507e16e0c6d7';
 const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

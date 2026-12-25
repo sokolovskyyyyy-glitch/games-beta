@@ -636,7 +636,7 @@ function compose() {
 // ---- src/60_ui.js ----
 // ---- menus: drawn and hit-tested in the same 180x320 grid ----
 let scene = 'title', BT = [], hot = null, focus = -1, dev = 'touch', toast = null, tab = 0, logI = 0, quitAsk = 0, sceneT = 0, resumeT = 0, shareS = '', shareText = '', egg = 0, newBest = 0, opened = [], pauseFrom = 'play', lastTry = 0;
-const setScene = s => { scene = s; sceneT = 0; toast = null; lastTry = 0; focus = dev === 'key' ? 0 : -1; quitAsk = 0; hot = null; };
+let hold = 0; const setScene = s => { hold = s === 'over' ? 0.6 : s === 'title' && scene !== 'title' ? 0.4 : 0; scene = s; sceneT = 0; toast = null; lastTry = 0; focus = dev === 'key' ? 0 : -1; quitAsk = 0; hot = null; };
 const say = (s, c) => { toast = { s, c: c || C.Y, t: 2.6 }; };
 function btn(x, id, a, b, w, h, label, o) {
   o = o || {}; const i = BT.length; BT.push({ id, x: a, y: b, w, h, fn: o.fn }); const on = hot === id, f = focus === i && dev === 'key', c = o.c || '#30345a'; const dy = on ? 1 : 0;
@@ -659,10 +659,10 @@ const UI = {
     // the one pixel in the logo that does not work
     const lx = 90 - Math.round(textW('PIXEL', 6) / 2) + 6 * 7, wob = egg ? 0 : Math.floor(tm * 1.5) % 5 === 0 ? 1 : 0; if (egg < 1) { box(x, C.K, lx, 82 + 18, 6, 6); box(x, FR % 40 < 20 ? C.R : C.B, lx + 1 + wob, 82 + 19, 4, 4); }
     BT.push({ id: 'egg', x: lx - 5, y: 92, w: 16, h: 20, fn: () => { if (!egg) { egg = 1; SV.screws++; store(); Snd.fx('kill'); say('YOU FIXED THE LOGO. +1 SCREW', C.G); } } });
-    text(x, 'THE SCREEN IS BROKEN. FIX IT.', 90, 132, C.g, 1); const T = today(), d = SV.daily[T.key], op = Object.keys(MODES).filter(modeOpen), m = MODES[SV.mode];
+    text(x, 'THE SCREEN IS BROKEN. FIX IT.', 90, 132, C.g, 1); settleDaily(); const T = today(), d = SV.daily[T.key], op = Object.keys(MODES).filter(modeOpen), m = MODES[SV.mode];
     const sr = savedRun(false), dr = savedRun(true), sure = quitAsk && sceneT - quitAsk < 4;
     if (sr) btn(x, 'cont', 20, 148, 140, 34, 'CONTINUE', { c: '#1f9a50', sub: (sr.go ? 'WAVE ' + (sr.wave + 1) : 'AFTER WAVE ' + sr.wave) + ' - ' + fmt(sr.score), fn: () => goOn(false) }); else btn(x, 'play', 20, 148, 140, 34, 'PLAY', { c: '#1f9a50', sc: 2, fn: () => startRun({ mode: SV.mode }) });
-    btn(x, 'daily', 20, 188, 140, 28, 'DAILY FAULT #' + T.num, { c: '#3a4ad0', sub: dr ? dr.go ? 'CONTINUE WAVE ' + (dr.wave + 1) : 'CONTINUE AFTER WAVE ' + dr.wave : d ? 'BEST ' + fmt(d.s) + (SV.streak > 1 ? '  STREAK ' + SV.streak : '') : 'SAME WAVES FOR EVERYONE', fn: () => dr ? goOn(true) : startRun({ mode: 'normal', daily: T }) });
+    btn(x, 'daily', 20, 188, 140, 28, 'DAILY FAULT #' + T.num, { c: '#3a4ad0', sub: dr ? dr.go ? 'CONTINUE WAVE ' + (dr.wave + 1) : 'CONTINUE AFTER WAVE ' + dr.wave : d ? 'BEST ' + fmt(d.s) + (SV.streak > 1 ? '  STREAK ' + SV.streak : '') : 'SAME WAVES FOR EVERYONE', fn: () => { settleDaily(); savedRun(true) ? goOn(true) : startRun({ mode: 'normal', daily: today() }); } });
     if (sr) btn(x, 'play', 20, 222, 54, 20, sure ? 'SURE?' : 'NEW RUN', { c: sure ? '#b02040' : '#1c6a5c', fn: () => { if (sure) { if (sceneT - quitAsk > 0.4) startRun({ mode: SV.mode }); } else { quitAsk = sceneT + 0.001; say('THIS ENDS THE SAVED RUN', C.O); } } });
     btn(x, 'mode', sr ? 78 : 20, 222, sr ? 82 : 140, 20, (sr ? '' : 'MODE: ') + m.n, { c: op.length > 1 ? '#7a3a90' : '#3a3440', fn: () => { if (op.length < 2) { say('REACH WAVE 9 TO OPEN OVERTIME'); return; } SV.mode = op[(op.indexOf(SV.mode) + 1) % op.length]; store(); say(MODES[SV.mode].d, C.C); } });
     btn(x, 'shop', 20, 248, 68, 20, 'WORKSHOP', { c: '#a05a1c', fn: () => { tab = 0; setScene('shop'); } }); btn(x, 'log', 92, 248, 68, 20, 'FAULT LOG', { c: '#3a5a6a', fn: () => { tab = 0; setScene('log'); } }); if (canBuy() && FR & 32) { box(x, C.Y, 84, 246, 5, 5); }
@@ -680,7 +680,7 @@ const UI = {
   },
   pause(x) {
     x.globalAlpha = 0.84; box(x, '#080614', 0, 0, VW, VH); x.globalAlpha = 1; text(x, 'PAUSED', 90, 22, C.W, 1, 3, C.B); text(x, (G.daily ? 'DAILY FAULT #' + G.daily.num : MODES[G.mode].n) + '   ' + mmss(G.t), 90, 50, C.g, 1);
-    btn(x, 'resume', 20, 66, 140, 32, 'RESUME', { c: '#1f9a50', sc: 2, fn: resume }); sounds(x, 106); if (!G.lesson) btn(x, 'exit', 20, 134, 140, 26, 'SAVE & EXIT', { c: '#3a4ad0', sub: pauseFrom === 'cards' || G.phase === 'clear' ? 'NOTHING IS LOST' : 'THIS WAVE STARTS OVER', fn: saveExit }); btn(x, 'quit', 20, 166, 140, 18, quitAsk && sceneT - quitAsk < 4 ? 'SURE? TAP AGAIN TO QUIT' : 'QUIT RUN', { c: quitAsk && sceneT - quitAsk < 4 ? '#b02040' : '#5a2838', fn: () => { if (!quitAsk || sceneT - quitAsk > 4) { quitAsk = sceneT + 0.001; return; } if (sceneT - quitAsk < 0.4) { quitAsk = sceneT; return; } G.over = { win: 0, t: 9, quit: 1 }; if (G.lesson) { G.lesson = 0; setScene('title'); G = null; Snd.play('title'); } else finish(); } });
+    btn(x, 'resume', 20, 66, 140, 32, 'RESUME', { c: '#1f9a50', sc: 2, fn: resume }); sounds(x, 106); if (!G.lesson) btn(x, 'exit', 20, 134, 140, 26, 'SAVE & EXIT', { c: '#3a4ad0', sub: G.daily && G.daily.key !== today().key ? 'ENDS RUN, SCORE COUNTS' : pauseFrom === 'cards' || G.phase === 'clear' ? G.daily ? 'SAVED UNTIL MIDNIGHT' : 'NOTHING IS LOST' : 'THIS WAVE STARTS OVER', fn: saveExit }); btn(x, 'quit', 20, 166, 140, 18, quitAsk && sceneT - quitAsk < 4 ? 'SURE? TAP AGAIN TO QUIT' : 'QUIT RUN', { c: quitAsk && sceneT - quitAsk < 4 ? '#b02040' : '#5a2838', fn: () => { if (!quitAsk || sceneT - quitAsk > 4) { quitAsk = sceneT + 0.001; return; } if (sceneT - quitAsk < 0.4) { quitAsk = sceneT; return; } G.over = { win: 0, t: 9, quit: 1 }; if (G.lesson) { G.lesson = 0; setScene('title'); G = null; Snd.play('title'); } else finish(); } });
     if (dev === 'touch') { text(x, 'DRAG ANYWHERE. FIRE IS AUTOMATIC.', 90, 193, C.C, 1); } else { text(x, 'MOUSE OR WASD / ARROWS: MOVE', 90, 189, C.C, 1); text(x, 'P: PAUSE   M: MUSIC   N: SOUND', 90, 198, C.C, 1); } text(x, 'PARTS INSTALLED', 90, 209, C.Y, 1); if (!G.order.length) text(x, 'NONE YET', 90, 222, C.d, 1); G.order.slice(0, 20).forEach((k, i) => { const q = i % 5, r = Math.floor(i / 5); box(x, C.K, 14 + q * 31, 219 + r * 20, 28, 18); x.drawImage(SPR['i_' + k], 16 + q * 31, 223 + r * 20); text(x, 'x' + lv(k), 28 + q * 31, 224 + r * 20, C.W); });
     const cs = COMBOS.filter(c => has(c.a) && has(c.b)); if (cs.length) text(x, cs.length < 3 ? cs.map(c => c.n).join(' + ') : cs.length + ' COMBOS RUNNING', 90, 304, C.G, 1);
   },
@@ -777,10 +777,22 @@ function present() {
 function startRun(o) { Snd.fx('card'); opened = []; shareS = ''; newBest = 0; newRun(Object.assign({ lesson: !SV.lesson && !DEMO, seed: o.daily ? 'daily' + o.daily.key : QS.get('seed') || undefined }, o)); G.unmirror = () => { ms.off = G.tx - ms.x; }; delete SV.run[slot(o.daily)]; if (G.daily) { const T = SV.tries && SV.tries.k === G.daily.key ? SV.tries : { k: G.daily.key, n: 0 }; G.tries = ++T.n; SV.tries = T; } G.live = 1; if (!G.lesson) saveRun(1); store(); drag = null; setScene('play'); if (dev !== 'touch') { ms.off = G.tx - ms.x; } if (G.lesson) Snd.play('ch1'); }
 function goOn(daily) { drag = null; opened = []; shareS = ''; newBest = 0; if (loadRun(daily)) { G.unmirror = () => { ms.off = G.tx - ms.x; }; setScene(G.phase === 'cards' ? 'cards' : 'play'); } }
 // leave for the menu; the run waits there as CONTINUE
-function saveExit() { if (!G || G.lesson) return; if (pauseFrom === 'play' && G.phase === 'clear') { if (G.wave === 16 && G.mode !== 'over') { resume(); return; } G.screws += G.pk.filter(k => k.k === 'screw').length; G.pk = []; dealCards(); } store(); setScene('title'); G = null; Snd.play('title'); }
+function saveExit() { if (!G || G.lesson) return; if (pauseFrom === 'play' && G.phase === 'clear') { if (G.wave === 16 && G.mode !== 'over') { resume(); return; } G.screws += G.pk.filter(k => k.k === 'screw').length; G.pk = []; dealCards(); } markDaily(); store(); setScene('title'); G = null; Snd.play('title'); }
+function recordDaily(key, n, score, wave) {
+  const d = SV.daily[key]; if (!d) { if (!(SV.lastDaily >= n)) { SV.streak = SV.lastDaily === n - 1 ? SV.streak + 1 : 1; SV.lastDaily = n; } const ks = Object.keys(SV.daily).sort(); while (ks.length > 40) delete SV.daily[ks.shift()]; }
+  if (d && score <= d.s) return false; SV.daily[key] = { s: Math.floor(score), w: wave }; return true;
+}
+// a daily left unfinished when its day ended is counted under its own date, with the score reached
+function markDaily() { const o = SV.run.d; if (o && o.go && G && G.daily && !G.over && G.daily.key === o.day && G.wave === o.wave + 1) o.top = Math.floor(G.score); }
+function settleDaily() {
+  const o = SV.run.d, q = o && /^(\d{4})-(\d\d)-(\d\d)$/.exec(o.day); if (DEMO || !q || o.day === today().key) return;
+  delete SV.run.d; const s = Math.max(+o.score || 0, +o.top || 0), n = Math.round(Date.UTC(+q[1], q[2] - 1, +q[3]) / 864e5); if (o.screws > o.banked) SV.screws += o.screws - o.banked;
+  if (s >= 1 && isFinite(s)) { recordDaily(o.day, n, s, (o.wave | 0) + (o.go ? 1 : 0)); say('THE DAILY OF ' + +q[3] + ' ' + MON[q[2] - 1] + ' IS OVER. YOUR SCORE COUNTS: ' + fmt(s), C.G); toast.t = 5; }
+  store();
+}
 function finish() {
   if (G.done) return; G.done = 1; SV.runs++; bank(); delete SV.run[slot(G.daily)]; if (!G.daily && !G.over.win && !G.over.quit && G.wave <= 4) SV.holdFails++; const w = G.over.win, had = { over: modeOpen('over'), hard: modeOpen('hard') }; if (w) SV.wins++; SV.maxWave = Math.max(SV.maxWave, G.over.quit ? SV.maxWave : G.wave); if (!had.over && modeOpen('over')) opened.push('OVERTIME MODE IS OPEN'); if (!had.hard && modeOpen('hard')) opened.push('WARRANTY VOID MODE IS OPEN'); if (canBuy()) opened.push('ENOUGH SCREWS FOR A NEW PART');
-  if (G.daily) { const d = SV.daily[G.daily.key]; if (!d) { SV.streak = SV.lastDaily === G.daily.n - 1 ? SV.streak + 1 : 1; SV.lastDaily = G.daily.n; const ks = Object.keys(SV.daily).sort(); while (ks.length > 40) delete SV.daily[ks.shift()]; } if (!d || G.score > d.s) { newBest = 1; SV.daily[G.daily.key] = { s: Math.floor(G.score), w: G.wave }; } } else if (G.score > (SV.best[G.mode] || 0)) { newBest = 1; SV.best[G.mode] = Math.floor(G.score); }
+  if (G.daily) { if (recordDaily(G.daily.key, G.daily.n, G.score, G.wave)) newBest = 1; } else if (G.score > (SV.best[G.mode] || 0)) { newBest = 1; SV.best[G.mode] = Math.floor(G.score); }
   store(); Snd.play('title'); if (!w) Snd.fx('over'); setScene('over');
 }
 function pauseGame() { if ((scene === 'play' || scene === 'cards') && !(G.over)) { pauseFrom = scene; setScene('pause'); drag = null; keys = {}; } }
@@ -788,8 +800,8 @@ function resume() { setScene(pauseFrom); resumeT = pauseFrom === 'play' ? 0.7 : 
 
 // ---- input ----
 let drag = null, tid = null, press = null, keys = {}; const ms = { x: 90, y: 262, off: 0, live: 0 };
-// the result screen ignores taps made in the heat of the moment: 0.6 s, and 0.35 s after each such tap
-const early = () => { if (scene !== 'over' || sceneT > Math.max(0.6, lastTry + 0.35)) return false; lastTry = sceneT; return true; };
+// the result screen (0.6 s) and the title reached from another screen (0.4 s) ignore hasty taps, and 0.35 s more after each of them
+const early = () => { if (!hold || sceneT > Math.max(hold, lastTry + 0.35)) return false; lastTry = sceneT; return true; };
 const toV = (cx, cy) => [(cx * DPR - OX) / S, (cy * DPR - OY) / S];
 const hit = (x, y) => { for (let i = BT.length - 1; i >= 0; i--) { const b = BT[i]; if (x >= b.x - 2 && x < b.x + b.w + 2 && y >= b.y - 2 && y < b.y + b.h + 3) return b; } return null; };
 const onPause = (x, y) => { const p = PAUSE(); return x > p.x - 5 && x < p.x + p.w + 8 && y > p.y - 3 && y < p.y + p.h + 6; };
@@ -817,7 +829,7 @@ window.addEventListener('keydown', e => {
 function navigate(k) { const c = BT[focus]; if (!c) { focus = 0; return; } let b = -1, bv = 1e9; const cx = c.x + c.w / 2, cy = c.y + c.h / 2; BT.forEach((q, i) => { if (i === focus || q.id === 'egg') return; const dx = q.x + q.w / 2 - cx, dy = q.y + q.h / 2 - cy, f = k === 'l' ? -dx : k === 'r' ? dx : k === 'u' ? -dy : dy, s = k === 'l' || k === 'r' ? Math.abs(dy) : Math.abs(dx); if (f < 4) return; const v = f + s * 2.2; if (v < bv) { bv = v; b = i; } }); if (b >= 0) { focus = b; Snd.fx('tick'); } }
 window.addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys[k] = 0; });
 const away = () => { keys = {}; up(true); tid = null; if (!DEMO && scene === 'play') pauseGame(); }; window.addEventListener('blur', away); window.addEventListener('pagehide', () => { away(); store(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); Snd.suspend(); store(); } else { last = 0; if (Snd.state() !== 'none') Snd.unlock(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); markDaily(); Snd.suspend(); store(); } else { last = 0; if (scene === 'title') settleDaily(); if (Snd.state() !== 'none') Snd.unlock(); } });
 window.addEventListener('resize', relayout); window.addEventListener('orientationchange', () => setTimeout(relayout, 250)); Platform.onSafe = relayout;
 
 // ---- loop ----

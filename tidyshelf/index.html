@@ -472,11 +472,11 @@ function drawRoom(c, i, n, vars, t, popI, popT, H) {
 // ---- src/40_ui.js ----
 // ---- canvas, layout, buttons ----
 const cv = document.getElementById('game'), g = cv.getContext('2d'), W = 390;
-const V = { s: 1, ox: 0, oy: 0, H: 844, T: 0, B: 0, w: 0, h: 0, desk: false };
+const V = { s: 1, ox: 0, oy: 0, H: 844, T: 0, B: 0, w: 0, h: 0, desk: false, land: false };
 let btns = [], press = null, hover = null, T0 = 0;
 function insets() { let t = 0, b = 0; try { const s = getComputedStyle(document.documentElement); t = parseFloat(s.getPropertyValue('--st')) || 0; b = parseFloat(s.getPropertyValue('--sb')) || 0; const p = document.getElementById('safe'); if (p) { const q = getComputedStyle(p); t = Math.max(t, parseFloat(q.paddingTop) || 0); b = Math.max(b, parseFloat(q.paddingBottom) || 0); } } catch (e) { /* none */ } if (Platform.safe) { t = Math.max(t, Platform.safe.top || 0); b = Math.max(b, Platform.safe.bottom || 0); } return [t, b]; }
 function layout() {
-  const w = window.innerWidth || 390, h = window.innerHeight || 844; DPR = Math.min(2, window.devicePixelRatio || 1); const [st, sb] = insets(); V.w = w; V.h = h; V.desk = w / h > 0.64;
+  const w = window.innerWidth || 390, h = window.innerHeight || 844; DPR = Math.min(2, window.devicePixelRatio || 1); const [st, sb] = insets(); V.w = w; V.h = h; V.desk = w / h > 0.64; try { V.land = w > h && h < 520 && window.matchMedia('(pointer: coarse)').matches; } catch (e) { V.land = false; }
   if (V.desk) { const m = Math.min(16, h * 0.02); V.s = (h - 2 * m) / 844; V.H = 844; V.ox = (w - W * V.s) / 2; V.oy = m; V.T = 6; V.B = 6; if (st > 0 || sb > 0) { V.T = st / V.s; V.B = sb / V.s; } }
   else { V.s = w / W; V.H = h / V.s; V.ox = V.oy = 0; V.T = st / V.s; V.B = sb / V.s; }
   const s = V.s * DPR; cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); cv.style.width = w + 'px'; cv.style.height = h + 'px'; DPR = s; SPR.clear(); bgCache = {};
@@ -517,24 +517,31 @@ let toastS = '', toastT = 0; const toast = s => { toastS = s; toastT = 2.4; };
 
 // ---- src/50_play.js ----
 // ---- saved progress ----
-const KEY_SAVE = 'tidyshelf_v1', FRESH = () => ({ v: 1, st: {}, hints: 3, paid: 0, deco: {}, seen: [0, 0, 0, 0, 0], daily: {}, streak: 0, last: '', best: 0, sur: 0, surSeed: 0, mus: true, sfx: true, tags: false, room: 0, open: 1 });
+const KEY_SAVE = 'tidyshelf_v1', FRESH = () => ({ v: 1, st: {}, hints: 3, paid: 0, deco: {}, seen: [0, 0, 0, 0, 0], daily: {}, streak: 0, last: '', best: 0, sur: 0, surSeed: 0, mus: true, sfx: true, tags: false, room: 0, open: 1, cur: null });
 const DEMO = Platform.query.has('demo') && Platform.query.get('demo') !== '0';
 let save = FRESH();
 function load() { if (DEMO) return; try { const s = JSON.parse(localStorage.getItem(KEY_SAVE)); if (s && s.v === 1) save = Object.assign(FRESH(), s); } catch (e) { /* fresh start */ } }
 function store() { if (DEMO) return; try { localStorage.setItem(KEY_SAVE, JSON.stringify(save)); } catch (e) { /* private mode */ } }
 const lvS = id => (save.st[id] || {}).s || 0, solvedIn = r => LV.filter(l => l.room === r && lvS(l.id)).length, starsIn = r => LV.filter(l => l.room === r).reduce((a, l) => a + lvS(l.id), 0), starsAll = () => LV.reduce((a, l) => a + lvS(l.id), 0);
 const roomOpen = r => r === 0 || solvedIn(r - 1) >= 6 || solvedIn(r) > 0;
-// inside a room three unsolved shelves are always available, so nobody gets stuck on one riddle
-const levelOpen = L => roomOpen(L.room) && (lvS(L.id) > 0 || LV.filter(l => l.room === L.room && l.id < L.id && !lvS(l.id)).length < (L.room === 0 && L.no <= 5 ? 1 : 3));
+// the first three shelves come one by one; after that three unsolved shelves are always available, so nobody gets stuck on one riddle
+const levelOpen = L => roomOpen(L.room) && (lvS(L.id) > 0 || LV.filter(l => l.room === L.room && l.id < L.id && !lvS(l.id)).length < (L.room === 0 && (L.no <= 3 || !lvS(2)) ? 1 : 3));
+// the daily shelf waits until the player knows how shelves work; whoever has already played one keeps it
+const DAILY_AT = 5, solvedAll = () => Object.keys(save.st).length, dailyOpen = () => solvedAll() >= DAILY_AT || Object.keys(save.daily).length > 0;
 const decoN = r => Math.min(9, Math.floor(starsIn(r) / STEP));
 
 // ---- a shelf in play ----
 let P = null, kb = false, cur = 0;
 const LIFT = 14;
-function startShelf(L, mode) {
-  P = { L, mode, shape: L.shape, cells: L.start.map(it => it ? { it, x: 0, y: 0, vx: 0, vy: 0, rot: 0, sq: 0, hop: 0, in: 0 } : null), moves: 0, clue: 0, t: 0, won: false, winT: 0, glow: L.shape.map(() => 0), hist: [], drag: null, sel: -1, trail: [], pulse: 0, dir: 0, hinted: 0, msg: '', msgT: 0, demoT: 0 };
-  if (mode === 'daily' && !save.daily[L.daily] && save.dt && save.dt.k === L.daily) { P.moves = save.dt.m; P.clue = save.dt.c; } // the daily count survives resets and leaving
-  toastT = 0; P.par = L.par; P.lim = limits(L); judgeNow(); P.hist.push(P.j.tot / P.j.n); P.shown = P.j.per.slice(); geom();
+const isOrder = (a, n) => Array.isArray(a) && a.length === n && a.slice().sort((x, y) => x - y).every((v, i) => v === i);
+// how: 'resume' puts a half-done shelf back as it was left, 'fresh' starts the arrangement over (the daily shelf resumes by itself)
+function startShelf(L, mode, how) {
+  const practice = mode === 'daily' && !!save.daily[L.daily], old = mode === 'daily' ? (!practice && save.dt && save.dt.k === L.daily ? save.dt : null) : mode === 'level' && how === 'resume' && save.cur && save.cur.k === L.id ? save.cur : null;
+  let ord = L.start.map((_, i) => i); if (old && how !== 'fresh' && isOrder(old.a, ord.length) && !judge(L.rules, old.a.map(i => L.start[i]), L.shape).solved) ord = old.a.slice();
+  P = { ord, practice, L, mode, shape: L.shape, cells: ord.map(i => L.start[i]).map(it => it ? { it, x: 0, y: 0, vx: 0, vy: 0, rot: 0, sq: 0, hop: 0, in: 0 } : null), moves: 0, clue: 0, t: 0, won: false, winT: 0, glow: L.shape.map(() => 0), hist: [], drag: null, sel: -1, trail: [], pulse: 0, dir: 0, hinted: 0, msg: '', msgT: 0, demoT: 0 };
+  if (old) { P.moves = old.m; P.clue = old.c; if (old.h) P.hist = old.h.slice(); if (old.m && how !== 'fresh' && !P.clue) P.msg = 'Right where you left it.'; } // the daily count survives resets and leaving
+  if (practice) P.msg = 'Practice run. Your first try is already saved.';
+  toastT = 0; P.par = L.par; P.lim = limits(L); judgeNow(); if (!P.hist.length) P.hist.push(P.j.tot / P.j.n); P.shown = P.j.per.slice(); geom();
   P.cells.forEach((c, i) => { if (c) { const s = P.slots[i]; c.x = s.x; c.y = s.y; c.in = -0.12 - i * 0.045; } }); cur = 0; parts = []; scr = 'play'; ov = null; trans = 1; Snd.room(L.room);
 }
 const judgeNow = () => { P.j = judge(P.L.rules, P.cells.map(c => c && c.it), P.shape); };
@@ -546,40 +553,46 @@ function geom() {
 function slotAt(x, y, loose) { let b = -1, bd = 1e9; P.slots.forEach((s, i) => { const dx = Math.abs(x - s.x), dy = Math.abs(y - (s.y - P.g.rowH * 0.42)); if (loose ? dx < s.w * 0.75 && dy < P.g.rowH * 0.8 : dx <= s.w / 2 && dy <= P.g.rowH / 2) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; b = i; } } }); return b; }
 function move(a, b) {
   if (P.won || a === b || a < 0 || b < 0 || (!P.cells[a] && !P.cells[b])) return false;
-  const was = P.j, A = P.cells[a], B = P.cells[b]; P.cells[a] = B; P.cells[b] = A; P.moves++; P.msg = ''; if (A) { A.sq = 1; } if (B) B.sq = 0.6; judgeNow(); const j = P.j, k = j.per.reduce((x, y) => x + y, 0), k0 = was.per.reduce((x, y) => x + y, 0); P.hist.push(j.tot / j.n); P.dir = Math.sign(k - k0); P.pulse = 1; P.delta = k - k0;
+  const was = P.j, A = P.cells[a], B = P.cells[b]; P.cells[a] = B; P.cells[b] = A; [P.ord[a], P.ord[b]] = [P.ord[b], P.ord[a]]; P.moves++; P.msg = ''; if (A) { A.sq = 1; } if (B) B.sq = 0.6; judgeNow(); const j = P.j, k = j.per.reduce((x, y) => x + y, 0), k0 = was.per.reduce((x, y) => x + y, 0); P.hist.push(j.tot / j.n); P.dir = Math.sign(k - k0); P.pulse = 1; P.delta = k - k0;
   Snd.fx(B && A ? 'swap' : 'place'); Platform.haptic(B ? 'medium' : 'light'); const s = P.slots[b]; burst(s.x, s.y - 2, 6, ['#e9d3ae', '#cfae80'], 50, 0.4);
-  keepDaily(); if (j.solved) { win(); return true; }
+  keep(); if (j.solved) { win(); return true; }
   if (k > k0) Snd.fx('up', Math.round(15 * k / (j.n * j.per.length))); else if (k < k0) Snd.fx('down');
   j.shelves.forEach((q, r) => { if (q && !was.shelves[r]) { Snd.fx('shelf'); const y = P.g.top + 12 + P.g.rowH * (r + 0.5); for (let i = 0; i < 9; i++) burst(40 + i * 38, y, 1, ['#f58fa8', '#f7c33c'], 40, 0.9, 'heart'); } });
   if (freeHint() && !P.told) { P.told = 1; P.msg = 'Tricky one! This hint is on the house.'; }
   return true;
 }
-function keepDaily() { if (P.mode === 'daily' && !save.daily[P.L.daily]) { save.dt = { k: P.L.daily, m: P.moves, c: P.clue }; store(); } }
+// remember the arrangement together with the moves and hints: leaving or reloading costs nothing
+function keep() { const k = { m: P.moves, c: P.clue, a: P.ord.slice() }; if (P.mode === 'daily' && !save.daily[P.L.daily]) { save.dt = Object.assign(k, { k: P.L.daily, h: P.hist.map(v => Math.round(v * 100) / 100) }); store(); } else if (P.mode === 'level') { save.cur = Object.assign(k, { k: P.L.id }); store(); } }
+function resetShelf() { const q = P; Snd.fx('page'); startShelf(q.L, q.mode, 'fresh'); P.clue = q.clue; trans = 0; keep(); }
+function askReset() { if (P.moves && !(P.askT > 0)) { P.askT = 2.5; Snd.fx('tap'); return; } if (P.askT > 2.2) return; resetShelf(); } // one stray tap does not wipe the shelf
 function win() {
   P.won = true; P.winT = 0; P.sel = -1; P.stars = stars(P.moves, P.L); P.newDeco = -1; P.extra = ''; Snd.fx('win'); Platform.haptic('success'); const L = P.L;
   if (P.mode === 'level') {
+    if (save.cur && save.cur.k === L.id) save.cur = null; const day0 = dailyOpen();
     const o = save.st[L.id], d0 = decoN(L.room), nextOpen = roomOpen(L.room + 1), first = !o; if (!o || P.stars > o.s || (P.stars === o.s && P.moves < o.m)) save.st[L.id] = { s: Math.max(P.stars, o ? o.s : 0), m: o ? Math.min(o.m, P.moves) : P.moves };
     if (decoN(L.room) > d0) P.newDeco = decoN(L.room) - 1; const pay = Math.floor(starsAll() / 4); if (pay > save.paid) { P.extra = '+' + plural(pay - save.paid, 'hint'); save.hints += pay - save.paid; save.paid = pay; }
-    if (L.room < 4 && !nextOpen && roomOpen(L.room + 1)) P.extra = 'New room open: ' + ROOMS[L.room + 1].name + '!'; if (first && LV.every(l => lvS(l.id))) P.extra = 'Every shelf is tidy. You did it!';
+    if (L.room < 4 && !nextOpen && roomOpen(L.room + 1)) P.extra = 'New room open: ' + ROOMS[L.room + 1].name + '!'; if (!day0 && dailyOpen()) P.extra = 'Daily Shelf unlocked!'; if (first && LV.every(l => lvS(l.id))) P.extra = 'Every shelf is tidy. You did it!';
   } else if (P.mode === 'daily') {
     if (!save.daily[L.daily]) { const y = new Date(+L.daily.slice(0, 4), +L.daily.slice(5, 7) - 1, +L.daily.slice(8, 10) - 1); save.streak = save.last === dayKey(y) ? save.streak + 1 : 1; save.last = L.daily; save.best = Math.max(save.best, save.streak); save.daily[L.daily] = { s: P.stars, m: P.moves, h: P.clue, g: spark(P.hist) }; save.hints++; P.extra = '+1 hint for today'; const ks = Object.keys(save.daily).sort(); while (ks.length > 40) delete save.daily[ks.shift()]; }
+    else P.extra = 'Today\u2019s result: ' + plural(save.daily[L.daily].m, 'move') + ', your first try';
   } else { save.sur++; save.surSeed++; if (save.sur % 3 === 0) { save.hints++; P.extra = '+1 hint'; } }
   store();
 }
 function spark(h) { const n = Math.min(10, h.length), o = []; for (let i = 0; i < n; i++) o.push(h[Math.round(i * (h.length - 1) / Math.max(1, n - 1))]); return o.map(v => '\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588'[clamp(Math.floor(v * 7.99), 0, 7)]).join(''); }
-const shareText = k => { const d = save.daily[k]; return 'Tidy Shelf \u2022 Daily Shelf, ' + dayName(k) + '\n' + '\u2b50'.repeat(d.s) + ' in ' + plural(d.m, 'move') + (d.h ? ', ' + plural(d.h, 'hint') : ', no hints') + '\n' + d.g + (save.streak > 1 ? '\nStreak: ' + save.streak + ' days' : ''); };
+const shareText = k => { const d = save.daily[k]; return 'Tidy Shelf \u2022 Daily Shelf, ' + dayName(k) + '\nFirst try: ' + '\u2b50'.repeat(d.s) + ' in ' + plural(d.m, 'move') + (d.h ? ', ' + plural(d.h, 'hint') : ', no hints') + '\n' + d.g + (save.streak > 1 ? '\nStreak: ' + save.streak + ' days' : ''); };
 function doShare(k) { Platform.share(shareText(k)).then(r => { if (r === 'copied') toast('Result copied. Paste it anywhere!'); else if (r === '') toast('Sharing was cancelled'); }); }
+const HINT_REST = 1; // a double tap must not buy two hints
 const freeHint = () => P.clue < 3 && P.moves >= P.lim[1] + 4 + P.clue * 12, HINTS = ['What to look at', 'Show who is happy', 'Tell me the rule'];
 function useHint() {
-  if (P.won || P.clue >= 3) return; const free = freeHint(); if (!free && save.hints < 1) { P.msg = 'No hints left. Every 4 stars earn a new one.'; Snd.fx('no'); return; }
-  if (!free && !DEMO) { save.hints--; store(); } P.clue++; keepDaily(); P.hinted = 1; P.told = 0; P.msg = ''; Snd.fx('hint'); burst(195, P.g.sy + 10, 14, ['#f7c33c', '#fff3c4'], 120, 0.8, 'star');
+  if (P.won || P.clue >= 3 || P.t < P.hintT) return; const free = freeHint(); if (!free && save.hints < 1) { P.msg = 'No hints left. Every 4 stars earn a new one.'; Snd.fx('no'); return; }
+  if (!free && !DEMO) { save.hints--; store(); } P.clue++; P.hintT = P.t + HINT_REST; keep(); P.hinted = 1; P.told = 0; P.msg = ''; Snd.fx('hint'); burst(195, P.g.sy + 10, 14, ['#f7c33c', '#fff3c4'], 120, 0.8, 'star');
 }
-const FLAVOR = ['This shelf knows what it wants. Do you?', 'Move something and watch the lights.', 'More lights means you are getting warmer.', 'One rule. Nobody will tell you which.'], FLAVOR2 = ['Two secret rules, two rows of lights.', 'Both rows must light up completely.'];
+const FLAVOR = ['This shelf knows what it wants. Do you?', 'Move something and watch the lights.', 'More lights means you are getting warmer.', 'One rule. Nobody will tell you which.', 'Somebody here is in the wrong spot.', 'Make a guess, then test it with a move.', 'Fewer lights? That is a clue too.'], FLAVOR2 = ['Two secret rules, two rows of lights.', 'Both rows must light up completely.'];
 function clueText() {
   if (P.msg) return P.msg; if (P.clue >= 3) return P.L.say; if (P.clue === 2) return P.L.clue + ' Happy ones wear a heart.'; if (P.clue === 1) return P.L.clue;
   if (P.mode === 'level' && P.L.id === 0) return P.moves === 0 ? 'Shelves have secret rules. Drag a mug and watch the lights.' : P.delta > 0 ? 'More lights! That mug likes its new place.' : P.delta < 0 ? 'Lights went out. Maybe the other way around?' : 'No change. Try a different idea.';
   if (P.mode === 'level' && P.L.id === 1 && P.moves === 0) return 'New shelf, new secret. A glowing shelf is a happy shelf.'; if (P.mode === 'level' && P.L.id === 2 && P.moves === 0) return 'Stuck? The hint button nudges you gently.';
-  const f = P.L.rules.length > 1 ? FLAVOR2 : FLAVOR; return f[(P.moves >> 2) % f.length];
+  const f = P.L.rules.length > 1 ? FLAVOR2 : FLAVOR; return f[((P.moves >> 2) + (P.L.daily ? hash(P.L.daily) % 7 : P.L.id < 0 ? save.sur : P.L.id)) % f.length];
 }
 
 function furniture(c) { // static: cabinet, back panels, planks
@@ -599,10 +612,10 @@ function meter() {
 function drawPlay(dt) {
   P.t += dt; geom(); const G = P.g, L = P.L, T = THEME[L.room]; g.drawImage(cached('f' + L.id + L.room + L.shape.join() + '|' + Math.round(G.top) + (L.daily || ''), W, V.H, furniture), 0, 0, W, V.H);
   const fit = P.won ? winFit() : null; if (fit) g.drawImage(cached('w' + L.room, W, V.H, c => { wallpaper(c, L.room, 0, 0, W, V.H); c.fillStyle = 'rgba(60,30,10,.06)'; c.fillRect(0, 0, W, V.H); }), 0, 0, W, V.H);
-  P.pulse = Math.max(0, P.pulse - dt * 3); P.hinted = Math.max(0, P.hinted - dt);
+  P.pulse = Math.max(0, P.pulse - dt * 3); P.hinted = Math.max(0, P.hinted - dt); P.askT = Math.max(0, (P.askT || 0) - dt);
   // header
   const dark = T.ink; button('pause', 14, V.T + 12, 44, 40, '', () => { ov = 'pause'; Snd.fx('tap'); }, { icon: IC.pause, col: shade(T.wood, -0.05) });
-  txt(g, P.mode === 'level' ? ROOMS[L.room].name + ' ' + L.no + ' of 9' : P.mode === 'daily' ? dayName(L.daily) : 'Surprise shelf ' + (save.sur + (P.won ? 0 : 1)), 195, V.T + 20, 13, dark, { w: 700, max: 190 }); txt(g, P.mode === 'surprise' ? ROOMS[L.room].name + ' mix' : L.name, 195, V.T + 41, 22, dark, { serif: 1, w: 700, max: 212 });
+  txt(g, P.mode === 'level' ? ROOMS[L.room].name + ' ' + L.no + ' of 9' : P.mode === 'daily' ? dayName(L.daily) + (P.practice ? ', practice' : '') : 'Surprise shelf ' + (save.sur + (P.won ? 0 : 1)), 195, V.T + 20, 13, dark, { w: 700, max: 190 }); txt(g, P.mode === 'surprise' ? ROOMS[L.room].name + ' mix' : L.name, 195, V.T + 41, 22, dark, { serif: 1, w: 700, max: 212 });
   const st = stars(P.moves + (P.won ? 0 : 0), L); starRow(347, V.T + 21, st, 8, 19, 'rgba(255,255,255,.35)'); txt(g, plural(P.moves, 'move'), 347, V.T + 42, 13, dark, { w: 700 });
   meter();
   // after a win the cabinet steps back so that the whole tidy shelf stays visible above the card
@@ -626,8 +639,8 @@ function drawPlay(dt) {
   if (P.mode === 'level' && L.id === 0 && P.moves === 0 && !(d && d.moved) && P.t > 1.1 && P.sel < 0) { const a = P.slots[handFrom()], b = P.slots[handTo()], u = (P.t * 0.45) % 1, m = clamp((u - 0.2) / 0.5, 0, 1), e = m * m * (3 - 2 * m), x = lerp(a.x, b.x, e), y = a.y - 26 - Math.sin(e * Math.PI) * 24; g.globalAlpha = u < 0.1 ? u * 10 : u > 0.88 ? (1 - u) * 8 : 1; if (u > 0.15 && u < 0.8) { el(g, x, y, 19); g.strokeStyle = 'rgba(217,90,75,.6)'; g.lineWidth = 3; g.stroke(); } hand(x, y); g.globalAlpha = 1; }
   // clue strip and buttons
   if (!P.won || P.winT < 1) { const p = P.hinted > 0 ? Math.sin(P.hinted * 20) * 2 : 0; panel(12, G.sy + p, 366, 58, 16, P.clue ? '#fff3cf' : '#fff8ea'); const s = clueText(), Ls = wrap(g, s, 15.5, 336, { w: 700 }), z = Ls.length > 2 ? 13.5 : 15.5, L2 = wrap(g, s, z, 340, { w: 700 }); L2.forEach((l, i) => txt(g, l, 195, G.sy + 29 + p + (i - (L2.length - 1) / 2) * z * 1.22, z, INK, { w: 700, max: 344 }));
-    button('restart', 14, G.by, 92, 46, 'Reset', () => { Snd.fx('page'); const q = P; startShelf(q.L, q.mode); P.clue = q.clue; P.used = 1; trans = 0; }, { icon: IC.redo, col: shade(T.wood, -0.05), size: 15, ix: 20 });
-    const f = freeHint(); if (P.clue < 3) button('hint', 116, G.by, 260, 46, f ? 'Free hint' : 'Hint', useHint, { icon: IC.bulb, col: f ? '#4f9a5b' : '#e08a2e', sub: HINTS[P.clue] + (f ? '' : '  \u2022  ' + save.hints + ' left'), size: 17, foc: f && Math.sin(P.t * 5) > 0 }); else { rr(g, 116, G.by, 260, 48, 18); g.fillStyle = 'rgba(255,250,235,.55)'; g.fill(); txt(g, 'The rule is out. Go for it!', 246, G.by + 25, 15, INK, { w: 700 }); } }
+    button('restart', 14, G.by, 92, 46, P.askT > 0 ? 'Sure?' : 'Reset', askReset, { icon: IC.redo, col: P.askT > 0 ? '#d95a4b' : shade(T.wood, -0.05), size: 15, ix: 20 });
+    const f = freeHint(); g.globalAlpha = P.t < P.hintT ? 0.55 : 1; if (P.clue < 3) button('hint', 116, G.by, 260, 46, f ? 'Free hint' : 'Hint', useHint, { icon: IC.bulb, col: f ? '#4f9a5b' : '#e08a2e', sub: HINTS[P.clue] + (f ? '' : '  \u2022  ' + save.hints + ' left'), size: 17, foc: f && Math.sin(P.t * 5) > 0 }); else { rr(g, 116, G.by, 260, 48, 18); g.fillStyle = 'rgba(255,250,235,.55)'; g.fill(); txt(g, 'The rule is out. Go for it!', 246, G.by + 25, 15, INK, { w: 700 }); } g.globalAlpha = 1; }
   if (P.won) { const o = P.winT; P.winT += dt; if (o < 0.15 && P.winT >= 0.15) for (let i = 0; i < 6; i++) burst(40 + i * 62, G.top + 20, 16, ['#d95a4b', '#f3c74f', '#74aa5c', '#4d80c6', '#ef98b2'], 170, 1.7, 'conf'); [1.55, 1.8, 2.05].forEach((t, i) => { if (o < t && P.winT >= t && i < P.stars) { Snd.fx('star', i); Platform.haptic('light'); } }); }
 }
 // lesson hand: from the misplaced mug to where it would light more lamps
@@ -635,16 +648,17 @@ let handC = null;
 function handPick() { if (handC && handC.L === P.L) return handC; const c = P.cells.map(q => q && q.it); let b = null; for (let i = 0; i < c.length; i++) for (let k = i + 1; k < c.length; k++) { const q = c.slice(); [q[i], q[k]] = [q[k], q[i]]; const s = judge(P.L.rules, q, P.shape).tot; if (!b || s > b.s) b = { s, i, k, L: P.L }; } return handC = b; }
 const handFrom = () => handPick().i, handTo = () => handPick().k;
 function hand(x, y) { g.save(); g.translate(x, y); g.rotate(-0.25); g.beginPath(); g.moveTo(-5, 3); g.quadraticCurveTo(0, -4, 5, 3); g.lineTo(5.5, 19); g.quadraticCurveTo(22, 19, 23, 27); g.quadraticCurveTo(24, 43, 14, 49); g.lineTo(-3, 49); g.quadraticCurveTo(-11, 41, -16, 30); g.quadraticCurveTo(-14, 25, -5, 32); g.closePath(); g.fillStyle = '#fff8ea'; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.4; g.lineJoin = 'round'; g.stroke(); for (const k of [10, 16]) line(g, 'rgba(74,51,39,.45)', 1.6, [k, 23], [k, 31]); g.restore(); }
-const winH = () => 176 + wrap(g, P.L.say, 21, 316, { serif: 1, w: 700 }).length * 27 + (P.newDeco >= 0 || P.extra ? 26 : 0) + (P.mode === 'daily' ? 56 : 0);
+const winNews = () => [P.newDeco >= 0 && 'New for the ' + ROOMS[P.L.room].name.toLowerCase() + ': ' + DECO[P.L.room][P.newDeco].n + '!', P.extra].filter(Boolean);
+const winH = () => 176 + wrap(g, P.L.say, 21, 316, { serif: 1, w: 700 }).length * 27 + winNews().length * 26 + (P.mode === 'daily' ? 56 : 0);
 function winFit() { const u = easeOut((P.winT - 1.15) / 0.45); if (u <= 0) return null; const G = P.g, a = G.m1 + 10, b = V.H - V.B - 10 - winH() - 40, k = Math.min(1, (b - a) / G.h); return { k: lerp(1, k, u), y: lerp(G.top, Math.min(G.top, a + (b - a - G.h * k) / 2), u) }; }
 function winCard() {
   const u = easeOut((P.winT - 1.15) / 0.45); if (u <= 0) return; const L = P.L, lines = wrap(g, L.say, 21, 316, { serif: 1, w: 700 }), h = winH(), y = V.H - V.B - 10 - h + (1 - u) * (h + 60); btns = []; panel(10, y, 370, h, 26);
   for (let i = 0; i < 3; i++) { const t = clamp((P.winT - 1.5 - i * 0.25) * 4, 0, 1), on = i < P.stars; star(g, 195 + (i - 1) * 56, y + 8 - (i === 1 ? 8 : 0), 24, '#e2d0b2', '#c9b28c'); if (on && t > 0) star(g, 195 + (i - 1) * 56, y + 8 - (i === 1 ? 8 : 0), 24 * backOut(t), '#f7c33c', '#b9811f'); }
-  txt(g, 'THE SECRET RULE' + (L.rules.length > 1 ? 'S' : ''), 195, y + 50, 12.5, '#a7774a', { w: 800 }); lines.forEach((l, i) => txt(g, l, 195, y + 76 + i * 27, 21, INK, { serif: 1, w: 700 })); let q = y + 76 + lines.length * 27 - 2; const next3 = P.stars < 3 ? 'Three stars: ' + P.lim[0] + ' moves or fewer' : 'As tidy as it gets'; txt(g, plural(P.moves, 'move') + '  \u2022  ' + next3, 195, q, 14, '#8a6a4e', { w: 700 }); q += 22;
-  if (P.newDeco >= 0 || P.extra) { txt(g, P.newDeco >= 0 ? 'New for the ' + ROOMS[L.room].name.toLowerCase() + ': ' + DECO[L.room][P.newDeco].n + '!' : P.extra, 195, q + 2, 15.5, '#3f8a4a', { w: 800, max: 340 }); q += 26; }
-  const by = y + h - 70; if (P.mode === 'daily') button('share', 26, by - 58, 338, 46, 'Share result', () => doShare(L.daily), { icon: IC.share, col: '#4d80c6', size: 17 });
-  const again = () => { Snd.fx('page'); startShelf(L, P.mode); }; button('again', 26, by, 86, 50, 'Again', again, { col: '#b08a62', size: 16 }); const deco = P.newDeco >= 0;
-  if (P.mode === 'level') button('next', 122, by, 242, 50, deco ? 'See the room' : nextLevel() ? 'Next shelf' : 'To the room', () => { Snd.fx('tap'); if (deco || !nextLevel()) goRoom(L.room); else startShelf(nextLevel(), 'level'); }, { size: 19, icon: deco ? IC.home : IC.play }); else if (P.mode === 'daily') button('next', 122, by, 242, 50, 'Done', () => { Snd.fx('tap'); goRoom(save.room); }, { size: 19 }); else button('next', 122, by, 242, 50, 'Another one', () => { Snd.fx('tap'); goSurprise(); }, { size: 19, icon: IC.play });
+  txt(g, 'THE SECRET RULE' + (L.rules.length > 1 ? 'S' : ''), 195, y + 50, 12.5, '#a7774a', { w: 800 }); lines.forEach((l, i) => txt(g, l, 195, y + 76 + i * 27, 21, INK, { serif: 1, w: 700 })); let q = y + 76 + lines.length * 27 - 2; const next3 = P.stars < 3 ? 'Three stars: ' + P.lim[0] + ' moves or fewer' : 'As tidy as it gets'; txt(g, (P.practice ? 'Practice: ' : '') + plural(P.moves, 'move') + '  \u2022  ' + next3, 195, q, 14, '#8a6a4e', { w: 700 }); q += 22;
+  for (const s of winNews()) { txt(g, s, 195, q + 2, 15.5, '#3f8a4a', { w: 800, max: 340 }); q += 26; }
+  g.globalAlpha = gateShut() ? 0.5 : 1; const by = y + h - 70; if (P.mode === 'daily') button('share', 26, by - 58, 338, 46, P.practice ? 'Share first try: ' + plural(save.daily[L.daily].m, 'move') : 'Share result', () => doShare(L.daily), { icon: IC.share, col: '#4d80c6', size: 17 });
+  const again = () => { Snd.fx('page'); startShelf(L, P.mode); }; button('again', 26, by, 86, 50, P.mode === 'daily' ? 'Practice' : 'Again', again, { col: '#b08a62', size: 16 }); const deco = P.newDeco >= 0;
+  if (P.mode === 'level') button('next', 122, by, 242, 50, deco ? 'See the room' : nextLevel() ? 'Next shelf' : 'To the room', () => { Snd.fx('tap'); if (deco || !nextLevel()) goRoom(L.room); else startShelf(nextLevel(), 'level', 'resume'); }, { size: 19, icon: deco ? IC.home : IC.play }); else if (P.mode === 'daily') button('next', 122, by, 242, 50, 'Done', () => { Snd.fx('tap'); goRoom(save.room); }, { size: 19 }); else button('next', 122, by, 242, 50, 'Another one', () => { Snd.fx('tap'); goSurprise(); }, { size: 19, icon: IC.play }); g.globalAlpha = 1;
 }
 function nextLevel() { const L = P.L; return LV.find(l => l.id > L.id && l.room === L.room && !lvS(l.id) && levelOpen(l)) || LV.find(l => l.room === L.room && !lvS(l.id) && levelOpen(l)) || LV.find(l => l.room === L.room + 1 && !lvS(l.id) && levelOpen(l)) || null; }
 
@@ -665,8 +679,17 @@ const today = () => FORCE_DAY || dayKey(new Date()); let FORCE_DAY = '';
 function go(s) { scr = s; ov = null; trans = 1; roomT = 0; parts = []; focusId = null; }
 function goRoom(r) { save.room = clamp(r, 0, 4); Snd.room(save.room); go('room'); const n = decoN(save.room); popI = n > save.seen[save.room] ? save.seen[save.room] : -1; popT = popI >= 0 ? -0.6 : 1; store(); }
 function goDaily() { startShelf(dailyShelf(today()), 'daily'); }
+// The Daily button: locked for beginners; a finished day shows its result; a started one goes on; a new one asks first, so a stray tap starts nothing.
+let dayL = null;
+function openDaily() { const k = today(); if (!dailyOpen()) { const n = DAILY_AT - solvedAll(); Snd.fx('no'); toast('Unlocks after ' + DAILY_AT + ' shelves, ' + n + ' to go'); return; } Snd.fx('tap'); if (save.daily[k]) ov = 'daily'; else if (save.dt && save.dt.k === k) goDaily(); else { dayL = dailyShelf(k); ov = 'day'; } }
+// Result cards ignore taps for a moment after they appear, and a little longer while a finger is still tapping away (never more than 2.5 s).
+const GATE = 0.7; let gate = { key: null, t: 0, last: -9, open: true };
+function gateShut(tap) {
+  const key = ov ? (ov === 'daily' || ov === 'day' ? ov : null) : scr === 'play' && P && P.won ? P : null; if (key !== gate.key) gate = { key, t: T0, last: -9, open: !key };
+  if (key === P && P && P.winT < 1.15) gate.t = T0; if (gate.open) return false; const a = T0 - gate.t, shut = a < GATE || (a < 2.5 && T0 - gate.last < 0.4); if (!tap) return shut; if (shut) gate.last = T0; else gate.open = true; return shut;
+}
 function goSurprise() { startShelf(makeShelf(hash('surprise-' + save.surSeed), Math.min(3, 1 + Math.floor(save.sur / 3))), 'surprise'); }
-function goPlay() { if (!Object.keys(save.st).length) startShelf(LV[0], 'level'); else goRoom(save.room); }
+function goPlay() { if (!Object.keys(save.st).length) startShelf(LV[0], 'level', 'resume'); else goRoom(save.room); }
 
 const LOGO = [['T', 'r', 5], ['I', 'y', 4], ['D', 't', 5], ['Y', 'b', 4]].map(([l, c, h]) => ({ k: 'book', l, c, h, w: 3, f: 1 })), LOGO2 = [...'SHELF'].map((l, i) => ({ k: 'crate', l, c: 'gopkr'[i], h: 3, f: 1 }));
 const EXTRA = [{ k: 'teddy', c: 'n', h: 3, f: 1 }, { k: 'tulip', c: 'k', h: 5, f: 1, x: 1 }, { k: 'teapot', c: 't', h: 3, f: 1 }, { k: 'duck', c: 'y', h: 3, f: -1 }, { k: 'cactus', c: 'o', h: 4, f: 1, x: 1 }];
@@ -677,7 +700,7 @@ function drawTitle(dt) {
   row(LOGO, 0, 74, 1.12); row(LOGO2, 1, 65, 1.08); row(EXTRA, 2, 66, 0.98);
   const by = y0 + R * 3 + 48, n = Object.keys(save.st).length, done = save.daily[today()]; txt(g, 'Every shelf keeps a secret rule.', 195, by, 19, '#5a3a28', { serif: 1, w: 700 }); txt(g, 'Can you guess it?', 195, by + 24, 19, '#5a3a28', { serif: 1, w: 700 });
   button('play', 45, by + 50, 300, 62, n ? 'Continue' : 'Play', () => { Snd.fx('tap'); goPlay(); }, { size: 26, icon: IC.play, ix: 40 });
-  button('daily', 45, by + 126, 145, 50, 'Daily', () => { Snd.fx('tap'); goDaily(); }, { col: '#e08a2e', size: 17, icon: IC.sun, sub: done ? '\u2605'.repeat(done.s) + ' done' : dayName(today()) }); button('set', 200, by + 126, 145, 50, 'Settings', () => { Snd.fx('tap'); ov = 'settings'; }, { col: '#a9805a', size: 16, icon: IC.gear });
+  const dop = dailyOpen(); button('daily', 45, by + 126, 145, 50, 'Daily', openDaily, { col: dop ? '#e08a2e' : '#a59a92', size: 17, icon: dop ? IC.sun : IC.lock, sub: !dop ? 'after ' + DAILY_AT + ' shelves' : done ? '\u2605'.repeat(done.s) + ' done' : dayName(today()) }); button('set', 200, by + 126, 145, 50, 'Settings', () => { Snd.fx('tap'); ov = 'settings'; }, { col: '#a9805a', size: 16, icon: IC.gear });
 }
 function drawScene(r, x, y, k, t) { g.save(); rr(g, x, y, 390 * k, 300 * k, 18); g.clip(); g.translate(x, y); g.scale(k, k); drawRoom(g, r, decoN(r), save.deco, t, popI, popT, 300); g.restore(); rr(g, x, y, 390 * k, 300 * k, 18); g.strokeStyle = shade(THEME[r].wood, -0.1); g.lineWidth = 5; g.stroke(); }
 function drawRoomScreen(dt) {
@@ -690,11 +713,12 @@ function drawRoomScreen(dt) {
   button('home', 14, V.T + 10, 40, 36, '', () => { Snd.fx('page'); go('title'); }, { icon: IC.home, col: shade(T.wood, -0.05) }); button('gear', 336, V.T + 10, 40, 36, '', () => { Snd.fx('tap'); ov = 'settings'; }, { icon: IC.gear, col: shade(T.wood, -0.05) });
   if (r > 0) button('prev', 76, V.T + 10, 36, 36, '', () => { Snd.fx('page'); goRoom(r - 1); }, { icon: IC.left, col: T.acc }); if (r < 4) button('nextroom', 278, V.T + 10, 36, 36, '', () => { Snd.fx('page'); goRoom(r + 1); }, { icon: IC.right, col: T.acc }); txt(g, ROOMS[r].name, 195, V.T + 21, 23, T.ink, { serif: 1, w: 700, max: 150 }); txt(g, 'Room ' + (r + 1) + ' of 5', 195, V.T + 42, 12.5, T.ink, { w: 700 });
   // progress to the next decoration
-  const y = sy + 300 * k + 12; panel(12, y, 366, 38, 14); star(g, 30, y + 18, 9, '#f7c33c', '#b9811f'); txt(g, sc + '/27', 67, y + 19.5, 15, INK, { w: 800 }); rr(g, 98, y + 13, 78, 12, 6); g.fillStyle = '#e3d3ba'; g.fill(); const f = n >= 9 ? 1 : (sc % STEP) / STEP; if (f > 0) { rr(g, 98, y + 13, Math.max(12, 78 * f), 12, 6); g.fillStyle = '#f7c33c'; g.fill(); } txt(g, n >= 9 ? 'Tap things to repaint' : 'Next at ' + (n + 1) * STEP + ' stars: ' + DECO[r][n].n, 186, y + 19.5, 13.5, INK, { a: 'left', w: 700, max: 184 });
+  const y = sy + 300 * k + 12; panel(12, y, 366, 38, 14); star(g, 30, y + 18, 9, '#f7c33c', '#b9811f'); txt(g, sc + '/27', 67, y + 19.5, 15, INK, { w: 800 }); rr(g, 98, y + 13, 78, 12, 6); g.fillStyle = '#e3d3ba'; g.fill(); const f = sc / 27; if (f > 0) { rr(g, 98, y + 13, Math.max(12, 78 * f), 12, 6); g.fillStyle = '#f7c33c'; g.fill(); } g.fillStyle = 'rgba(120,75,35,.35)'; for (let i = 1; i < 9; i++) g.fillRect(98 + 78 * i / 9 - 0.5, y + 15, 1, 8); // a notch for every decoration
+  txt(g, n >= 9 ? 'Tap things to repaint' : 'Next at ' + (n + 1) * STEP + ' stars: ' + DECO[r][n].n, 186, y + 19.5, 13.5, INK, { a: 'left', w: 700, max: 184 });
   // shelves
   const gy = y + 48, ch = clamp((H - V.B - 72 - gy) / 3 - 9, 58, 78); LV.filter(l => l.room === r).forEach((l, i) => { const x = 12 + (i % 3) * 124, yy = gy + Math.floor(i / 3) * (ch + 9), open = levelOpen(l), s = lvS(l.id), d = isDown('l' + l.id) ? 2 : 0, col = open ? (s ? '#fff8ea' : '#ffe9b0') : 'rgba(255,248,234,.45)', next = open && !s; rr(g, x, yy + 4, 118, ch, 14); g.fillStyle = open ? shade(T.wood, -0.25) : 'rgba(60,40,20,.18)'; g.fill(); rr(g, x, yy + d, 118, ch, 14); g.fillStyle = col; g.fill(); if (focusId === 'l' + l.id || (next && Math.sin(T0 * 4) > 0.2 && !LV.some(q => q.room === r && q.id < l.id && !lvS(q.id)))) { g.strokeStyle = T.acc; g.lineWidth = 3; g.stroke(); }
-    if (open) { txt(g, l.name, x + 59, yy + ch / 2 - 10 + d, 14.5, INK, { serif: 1, w: 700, max: 106 }); if (s) starRow(x + 59, yy + ch / 2 + 12 + d, s, 8.5, 21); else txt(g, 'Shelf ' + l.no, x + 59, yy + ch / 2 + 12 + d, 13, '#a7774a', { w: 700 }); hit('l' + l.id, x, yy, 118, ch, () => { Snd.fx('tap'); startShelf(l, 'level'); }); } else IC.lock(g, x + 59, yy + ch / 2, 'rgba(90,60,40,.4)'); });
-  const by = gy + 3 * (ch + 9) + 5, D = save.daily[today()]; button('daily', 12, by, 118, 52, 'Daily', () => { Snd.fx('tap'); if (D) ov = 'daily'; else goDaily(); }, { col: '#e08a2e', size: 16, icon: IC.sun, sub: D ? '\u2605'.repeat(D.s) : dayName(today()), ix: 22 });
+    if (open) { txt(g, l.name, x + 59, yy + ch / 2 - 10 + d, 14.5, INK, { serif: 1, w: 700, max: 106 }); if (s) starRow(x + 59, yy + ch / 2 + 12 + d, s, 8.5, 21); else txt(g, 'Shelf ' + l.no, x + 59, yy + ch / 2 + 12 + d, 13, '#a7774a', { w: 700 }); hit('l' + l.id, x, yy, 118, ch, () => { Snd.fx('tap'); startShelf(l, 'level', 'resume'); }); } else IC.lock(g, x + 59, yy + ch / 2, 'rgba(90,60,40,.4)'); });
+  const by = gy + 3 * (ch + 9) + 5, D = save.daily[today()], dop = dailyOpen(); button('daily', 12, by, 118, 52, 'Daily', openDaily, { col: dop ? '#e08a2e' : '#a59a92', size: 16, icon: dop ? IC.sun : IC.lock, sub: !dop ? solvedAll() + '/' + DAILY_AT + ' shelves' : D ? '\u2605'.repeat(D.s) : dayName(today()), ix: 22 });
   const so = solvedIn(0) >= 6; button('surprise', 136, by, 118, 52, 'Surprise', () => { Snd.fx('tap'); if (so) goSurprise(); else toast('Solve 6 kitchen shelves first'); }, { col: so ? '#8f6bbd' : '#a59a92', size: 15, icon: so ? IC.gift : IC.lock, sub: so ? 'endless' : 'locked', ix: 22 }); button('book', 260, by, 118, 52, 'Rules', () => { Snd.fx('page'); bookR = r; go('book'); }, { col: '#4f9a5b', size: 16, icon: IC.book, sub: Object.keys(save.st).length + ' of 45', ix: 24 });
 }
 function tapScene(x, y) { const s = sceneR, r = save.room; if (!s || popI >= 0) return; const X = (x - s.x) / s.k, Y = (y - s.y) / s.k; if (X < 0 || Y < 0 || X > 390 || Y > 300) return; const L = DECO[r].map((d, k) => [d, k]).filter(([d, k]) => k < decoN(r) && X >= d.b[0] && X <= d.b[0] + d.b[2] && Y >= d.b[1] && Y <= d.b[1] + d.b[3]).sort((a, b) => b[0].z - a[0].z); if (!L.length) { if (roomOpen(r) && !decoN(r)) toast('Stars bring this room to life'); return; } const [d, k] = L[0], key = r + '_' + k; save.deco[key] = ((save.deco[key] || 0) + 1) % 3; store(); Snd.fx('deco'); burst(x, y, 12, [d.p[save.deco[key]], '#fff3c4'], 90, 0.6, 'star'); toast(d.n + ', repainted'); }
@@ -711,9 +735,10 @@ const PRIVACY = ['Tidy Shelf does not collect, store or send any personal data.'
 function overlay() {
   if (!ov) return; btns = []; g.fillStyle = 'rgba(45,25,12,.55)'; g.fillRect(-V.ox / V.s - 10, -20, V.w / V.s + 20, V.H + 40); const cy = V.T + (V.H - V.T - V.B) / 2;
   if (ov === 'pause' || ov === 'settings') { const p = ov === 'pause', h = p ? 398 : 296, y = cy - h / 2; panel(35, y, 320, h, 26); txt(g, p ? 'Paused' : 'Settings', 195, y + 36, 28, INK, { serif: 1, w: 700 }); let q = y + 66; toggle('mus', 65, q, 260, 'Music', Snd.music, setMusic); toggle('sfx', 65, q + 44, 260, 'Sounds', Snd.effects, setSfx); toggle('tags', 65, q + 88, 260, 'Color letters on items', tagsOn, setTags); q += 134; button('resume', 60, q, 270, 52, p ? 'Resume' : 'Close', closeOv, { size: 20 }); q += 66;
-    if (p) { button('prestart', 60, q, 130, 46, 'Restart', () => { Snd.fx('page'); const o = P; startShelf(o.L, o.mode); P.clue = o.clue; }, { col: '#b08a62', size: 16 }); button('leave', 200, q, 130, 46, 'Leave', () => { Snd.fx('page'); goRoom(P.mode === 'level' ? P.L.room : save.room); }, { col: '#b08a62', size: 16 }); q += 58; txt(g, 'Three stars: ' + P.lim[0] + ' moves. Two stars: ' + P.lim[1] + '.', 195, q + 6, 13.5, '#8a6a4e', { w: 700 }); q += 20; } txt(g, 'Privacy', 195, y + h - 22, 14, '#4d80c6', { w: 700 }); hit('priv', 130, y + h - 42, 130, 40, () => { privacyFrom = ov; ov = 'privacy'; Snd.fx('tap'); }); }
+    if (p) { button('prestart', 60, q, 130, 46, 'Restart', resetShelf, { col: '#b08a62', size: 16 }); button('leave', 200, q, 130, 46, 'Leave', () => { Snd.fx('page'); goRoom(P.mode === 'level' ? P.L.room : save.room); }, { col: '#b08a62', size: 16 }); q += 58; txt(g, 'Three stars: ' + P.lim[0] + ' moves. Two stars: ' + P.lim[1] + '.', 195, q + 6, 13.5, '#8a6a4e', { w: 700 }); q += 20; } txt(g, 'Privacy', 195, y + h - 22, 14, '#4d80c6', { w: 700 }); hit('priv', 130, y + h - 42, 130, 40, () => { privacyFrom = ov; ov = 'privacy'; Snd.fx('tap'); }); }
   else if (ov === 'privacy') { const h = 430, y = cy - h / 2; panel(25, y, 340, h, 26); txt(g, 'Privacy', 195, y + 36, 28, INK, { serif: 1, w: 700 }); let q = y + 74; for (const s of PRIVACY) q += para(g, s, 52, q, 15, 288, INK, { a: 'left', w: 600 }) + 12; button('resume', 60, y + h - 72, 270, 50, 'Close', closeOv, { size: 19 }); }
-  else if (ov === 'daily') { const k = today(), D = save.daily[k], h = 330, y = cy - h / 2; panel(35, y, 320, h, 26); txt(g, 'Daily Shelf, ' + dayName(k), 195, y + 36, 23, INK, { serif: 1, w: 700 }); starRow(195, y + 84, D.s, 21, 52); txt(g, plural(D.m, 'move') + ', ' + (D.h ? plural(D.h, 'hint') : 'no hints'), 195, y + 126, 17, INK, { w: 700 }); txt(g, 'Streak: ' + plural(save.streak, 'day') + '  \u2022  Best: ' + save.best, 195, y + 152, 14, '#8a6a4e', { w: 700 }); txt(g, 'A new shelf arrives tomorrow.', 195, y + 176, 14, '#8a6a4e', { w: 700 }); button('share', 60, y + 200, 270, 48, 'Share result', () => doShare(k), { col: '#4d80c6', icon: IC.share, size: 17 }); button('again', 60, y + 260, 130, 44, 'Replay', () => { Snd.fx('tap'); goDaily(); }, { col: '#b08a62', size: 16 }); button('resume', 200, y + 260, 130, 44, 'Close', closeOv, { size: 16 }); }
+  else if (ov === 'daily') { const k = today(), D = save.daily[k], h = 330, y = cy - h / 2; panel(35, y, 320, h, 26); txt(g, 'Daily Shelf, ' + dayName(k), 195, y + 36, 23, INK, { serif: 1, w: 700 }); starRow(195, y + 84, D.s, 21, 52); g.globalAlpha = gateShut() ? 0.5 : 1; txt(g, 'First try: ' + plural(D.m, 'move') + ', ' + (D.h ? plural(D.h, 'hint') : 'no hints'), 195, y + 126, 17, INK, { w: 700 }); txt(g, 'Streak: ' + plural(save.streak, 'day') + '  \u2022  Best: ' + save.best, 195, y + 152, 14, '#8a6a4e', { w: 700 }); txt(g, 'A new shelf arrives tomorrow.', 195, y + 176, 14, '#8a6a4e', { w: 700 }); button('share', 60, y + 200, 270, 48, 'Share result', () => doShare(k), { col: '#4d80c6', icon: IC.share, size: 17 }); button('again', 60, y + 260, 130, 44, 'Practice', () => { Snd.fx('tap'); goDaily(); }, { col: '#b08a62', size: 16 }); button('resume', 200, y + 260, 130, 44, 'Close', closeOv, { size: 16 }); g.globalAlpha = 1; }
+  else if (ov === 'day') { const L = dayL, two = L.rules.length > 1, h = 344, y = cy - h / 2; panel(35, y, 320, h, 26); txt(g, 'Daily Shelf, ' + dayName(L.daily), 195, y + 36, 23, INK, { serif: 1, w: 700 }); txt(g, plural(L.sol.filter(Boolean).length, 'thing') + ', ' + (two ? 'two secret rules' : 'one secret rule'), 195, y + 74, 18, two ? '#b5483c' : '#3f8a4a', { w: 800 }); let q = y + 104; q += para(g, two ? 'A tough one: each secret has its own row of lights.' : 'The same shelf for everyone today.', 62, q, 15, 266, INK, { a: 'left', w: 600 }) + 10; para(g, 'Your first try is the result that counts. Take your time, you can leave and come back.', 62, q, 15, 266, INK, { a: 'left', w: 600 }); g.globalAlpha = gateShut() ? 0.5 : 1; button('dstart', 60, y + h - 126, 270, 52, 'Start', () => { Snd.fx('tap'); goDaily(); }, { size: 20, icon: IC.play, col: '#e08a2e' }); button('resume', 60, y + h - 62, 270, 42, 'Not now', closeOv, { size: 16, col: '#b08a62' }); g.globalAlpha = 1; }
 }
 function closeOv() { Snd.fx('tap'); if (ov === 'privacy') { ov = privacyFrom; return; } ov = null; }
 
@@ -722,7 +747,8 @@ function closeOv() { Snd.fx('tap'); if (ov === 'privacy') { ov = privacyFrom; re
 const KEYS = [['Arrows', 'move the frame'], ['Space', 'pick up / put down'], ['Mouse', 'drag things'], ['H', 'hint'], ['R', 'reset the shelf'], ['M / S', 'music / sounds'], ['Esc', 'pause, back']];
 function deskFrame() {
   g.fillStyle = '#3b2a22'; g.fillRect(0, 0, V.w, V.h); const q = g.createRadialGradient(V.w / 2, V.h / 2, 80, V.w / 2, V.h / 2, V.w * 0.6); q.addColorStop(0, 'rgba(255,200,120,.28)'); q.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = q; g.fillRect(0, 0, V.w, V.h);
-  const side = V.ox; if (side > 210) { const x = V.ox + W * V.s + 34; txt(g, 'Keyboard and mouse', x, V.h / 2 - 118, 16, '#f7dfb4', { a: 'left', w: 800 }); KEYS.forEach(([k, s], i) => { const y = V.h / 2 - 84 + i * 32; txt(g, k, x, y, 14, '#fff6e2', { a: 'left', w: 800 }); txt(g, s, x + 66, y, 14, '#d9c3a3', { a: 'left', w: 600, max: side - 110 }); }); }
+  const side = V.ox; if (V.land) { const x = V.ox + W * V.s + side / 2; g.save(); g.translate(x, V.h / 2 - 34); g.rotate(-0.25 + Math.sin(T0 * 2) * 0.12); rr(g, -17, -30, 34, 60, 7); g.strokeStyle = '#f7dfb4'; g.lineWidth = 3.5; g.stroke(); g.restore(); txt(g, 'Turn your phone upright', x, V.h / 2 + 26, 17, '#f7dfb4', { w: 800, max: side - 24 }); txt(g, 'for a much bigger shelf', x, V.h / 2 + 49, 14, '#d9c3a3', { w: 600, max: side - 24 }); }
+  else if (side > 210) { const x = V.ox + W * V.s + 34; txt(g, 'Keyboard and mouse', x, V.h / 2 - 118, 16, '#f7dfb4', { a: 'left', w: 800 }); KEYS.forEach(([k, s], i) => { const y = V.h / 2 - 84 + i * 32; txt(g, k, x, y, 14, '#fff6e2', { a: 'left', w: 800 }); txt(g, s, x + 66, y, 14, '#d9c3a3', { a: 'left', w: 600, max: side - 110 }); }); }
 }
 let lastT = 0, held = false;
 function frame_(now) {
@@ -739,7 +765,7 @@ function render(dt) {
 }
 // ---- pointer: touch events for fingers, mouse events for the mouse ----
 let swipe = null;
-function down(cx, cy, touch) { const [x, y] = toWorld(cx, cy); press = null; swipe = null; focusId = null; for (let i = btns.length - 1; i >= 0; i--) { const b = btns[i]; if (x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3) { press = { id: b.id, fn: b.fn, in: true, b }; break; } } if (scr === 'room' && !ov) swipe = { x, y }; if (press) return; if (scr === 'play' && !ov) playDown(x, y, touch); }
+function down(cx, cy, touch) { const [x, y] = toWorld(cx, cy); press = null; swipe = null; focusId = null; if (gateShut(true)) return; for (let i = btns.length - 1; i >= 0; i--) { const b = btns[i]; if (x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3) { press = { id: b.id, fn: b.fn, in: true, b }; break; } } if (scr === 'room' && !ov) swipe = { x, y }; if (press) return; if (scr === 'play' && !ov) playDown(x, y, touch); }
 function moveTo(cx, cy) { const [x, y] = toWorld(cx, cy); if (press) { const b = press.b; press.in = x >= b.x - 14 && x <= b.x + b.w + 14 && y >= b.y - 14 && y <= b.y + b.h + 14; } if (swipe) { const d = x - swipe.x; if (Math.abs(d) > 14) { swX = d * 0.5; press = null; } } else if (scr === 'play') playMove(x, y); }
 function up(cx, cy, cancel) { const [x, y] = toWorld(cx, cy), p = press, s = swipe; press = null; swipe = null; const sx = swX; swX = 0; if (s && !cancel && Math.abs(x - s.x) > 60) { const r = save.room + (x < s.x ? 1 : -1); if (r >= 0 && r < 5) { Snd.fx('page'); goRoom(r); } return; } if (p) { if (p.in && !cancel) p.fn(); return; } if (scr === 'play') playUp(x, y, cancel); else if (s && !cancel && Math.abs(sx) < 5) tapScene(x, y); }
 let tid = null, lastTouch = -1e9; const opt = { passive: false };
@@ -747,7 +773,7 @@ const findT = e => { for (const t of e.changedTouches) if (t.identifier === tid)
 cv.addEventListener('touchstart', e => { e.preventDefault(); lastTouch = performance.now(); if (tid !== null) { let alive = false; for (const t of e.touches) if (t.identifier === tid) alive = true; if (alive) return; up(0, 0, true); } const t = e.changedTouches[0]; tid = t.identifier; down(t.clientX, t.clientY, true); }, opt);
 cv.addEventListener('touchmove', e => { e.preventDefault(); const t = findT(e); if (t) moveTo(t.clientX, t.clientY); }, opt);
 cv.addEventListener('touchend', e => { e.preventDefault(); Snd.unlock(); lastTouch = performance.now(); const t = findT(e); if (t) { tid = null; moveTo(t.clientX, t.clientY); up(t.clientX, t.clientY); } }, opt);
-cv.addEventListener('touchcancel', e => { e.preventDefault(); if (findT(e)) { tid = null; up(0, 0, true); } }, opt);
+cv.addEventListener('touchcancel', e => { if (e.cancelable) e.preventDefault(); if (findT(e)) { tid = null; up(0, 0, true); } }, opt);
 let mdown = false; const fake = () => performance.now() - lastTouch < 800;
 cv.addEventListener('mousedown', e => { if (fake() || e.button) return; e.preventDefault(); mdown = true; down(e.clientX, e.clientY, false); });
 window.addEventListener('mousemove', e => { if (fake()) return; if (mdown) moveTo(e.clientX, e.clientY); const [x, y] = toWorld(e.clientX, e.clientY); cv.style.cursor = btns.some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) ? 'pointer' : scr === 'play' && P && !P.won && !ov && slotAt(x, y) >= 0 && P.cells[slotAt(x, y)] ? (mdown ? 'grabbing' : 'grab') : 'default'; });
@@ -758,10 +784,11 @@ window.addEventListener('gesturestart', e => e.preventDefault(), opt);
 window.addEventListener('keydown', e => {
   Snd.unlock(); if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, A = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k], act = k === ' ' || k === 'Enter'; if (A || act || k === 'Escape') e.preventDefault(); if (e.repeat && !A) return;
   if (k === 'm') return setMusic(); if (k === 's') return setSfx();
+  if ((A || act || k === 'Escape') && gateShut(true)) return;
   if (k === 'Escape') { if (ov) closeOv(); else if (scr === 'play') { if (P.won) goRoom(P.mode === 'level' ? P.L.room : save.room); else { ov = 'pause'; P.drag = null; Snd.fx('tap'); } } else if (scr === 'book') goRoom(save.room); else if (scr === 'room') go('title'); return; }
-  if (scr === 'play' && !ov && !P.won) { kb = true; if (A) { const s = P.slots[cur]; if (A[0]) cur = (cur + A[0] + P.slots.length) % P.slots.length; else { let r = (s.r + A[1] + P.shape.length) % P.shape.length, b = cur, bd = 1e9; P.slots.forEach((q, i) => { if (q.r === r && Math.abs(q.x - s.x) < bd) { bd = Math.abs(q.x - s.x); b = i; } }); cur = b; } } else if (act) { if (P.sel < 0) { if (P.cells[cur]) { P.sel = cur; Snd.fx('pick'); } } else { const s = P.sel; P.sel = -1; if (s !== cur) move(s, cur); else Snd.fx('back'); } } else if (k === 'h') useHint(); else if (k === 'r') { const q = P; startShelf(q.L, q.mode); P.clue = q.clue; Snd.fx('page'); } return; }
+  if (scr === 'play' && !ov && !P.won) { kb = true; if (A) { const s = P.slots[cur]; if (A[0]) cur = (cur + A[0] + P.slots.length) % P.slots.length; else { let r = (s.r + A[1] + P.shape.length) % P.shape.length, b = cur, bd = 1e9; P.slots.forEach((q, i) => { if (q.r === r && Math.abs(q.x - s.x) < bd) { bd = Math.abs(q.x - s.x); b = i; } }); cur = b; } } else if (act) { if (P.sel < 0) { if (P.cells[cur]) { P.sel = cur; Snd.fx('pick'); } } else { const s = P.sel; P.sel = -1; if (s !== cur) move(s, cur); else Snd.fx('back'); } } else if (k === 'h') useHint(); else if (k === 'r') askReset(); return; }
   if (A && btns.length) { const b = btns.find(q => q.id === focusId); if (!b) focusId = btns[0].id; else { let best = null, bs = 1e9; for (const q of btns) { if (q === b) continue; const dx = q.x + q.w / 2 - b.x - b.w / 2, dy = q.y + q.h / 2 - b.y - b.h / 2, f = dx * A[0] + dy * A[1], o = Math.abs(dx * A[1]) + Math.abs(dy * A[0]); if (f > 6 && f + o * 2.2 < bs) { bs = f + o * 2.2; best = q; } } if (best) focusId = best.id; } }
-  else if (act) { const id = focusId || (scr === 'title' && !ov ? 'play' : scr === 'play' && P.won ? 'next' : ov ? 'resume' : null), b = btns.find(q => q.id === id); if (b) { focusId = null; b.fn(); } }
+  else if (act) { const id = focusId || (scr === 'title' && !ov ? 'play' : scr === 'play' && P.won ? 'next' : ov === 'day' ? 'dstart' : ov ? 'resume' : null), b = btns.find(q => q.id === id); if (b) { focusId = null; b.fn(); } }
 });
 document.addEventListener('visibilitychange', () => { Snd.hide(document.hidden); if (document.hidden) { if (scr === 'play' && P && !P.won && !ov) { ov = 'pause'; P.drag = null; } press = null; tid = null; mdown = false; } });
 window.addEventListener('resize', layout); window.addEventListener('orientationchange', () => setTimeout(layout, 200)); Platform.onSafe = layout;
@@ -769,12 +796,12 @@ window.addEventListener('resize', layout); window.addEventListener('orientationc
 let demoT = 0; function demo(dt) { demoT += dt; if (scr === 'title' && demoT > 1.6) { startShelf(LV[8], 'level'); demoT = 0; } else if (scr === 'play' && P.won && P.winT > 5) { startShelf(LV[(P.L.id + 7) % 45], 'level'); demoT = 0; } else if (scr === 'play' && !P.won && demoT > 1.5) { demoT = 0; const q = swapPath(P.cells.map(c => c && c.it), P.L.sol)[0]; if (q) move(q[0], q[1]); } }
 // ---- hooks for test scripts ----
 window.GAME_DEBUG = {
-  get state() { return { scr, ov, level: P && P.L.id, mode: P && P.mode, moves: P && P.moves, won: !!(P && P.won), per: P && P.j.per, tot: P && P.j.tot, n: P && P.j.n, stars: P && P.stars, clue: P && P.clue, hints: save.hints, room: save.room, sel: P && P.sel, audio: Snd.state(), sprites: SPR.size }; },
+  get state() { return { scr, ov, level: P && P.L.id, mode: P && P.mode, moves: P && P.moves, won: !!(P && P.won), practice: !!(P && P.practice), per: P && P.j.per, tot: P && P.j.tot, n: P && P.j.n, stars: P && P.stars, clue: P && P.clue, hints: save.hints, room: save.room, sel: P && P.sel, audio: Snd.state(), sprites: SPR.size }; },
   get save() { return save; }, set save(s) { save = Object.assign(FRESH(), s); store(); }, V, levels: LV,
   ff(sec) { held = true; for (let t = 0; t < sec; t += 1 / 30) render(1 / 30); held = false; lastT = performance.now(); },
   start(i, mode) { startShelf(LV[i], mode || 'level'); }, surprise(seed, hard) { startShelf(makeShelf(seed, hard), 'surprise'); }, day(k) { FORCE_DAY = k; }, daily: goDaily, room: goRoom, go, overlay(o) { ov = o; },
   slot(i) { geom(); const s = P.slots[i]; return { x: V.ox + s.x * V.s, y: V.oy + (s.y - 24) * V.s }; }, solve() { for (let k = 0; k < 40 && !P.won; k++) { const q = swapPath(P.cells.map(c => c && c.it), P.L.sol)[0]; if (!q) break; move(q[0], q[1]); } }, path() { return swapPath(P.cells.map(c => c && c.it), P.L.sol); },
-  button(id) { const b = btns.find(q => q.id === id); return b ? { x: V.ox + (b.x + b.w / 2) * V.s, y: V.oy + (b.y + b.h / 2) * V.s } : null; }, buttons: () => btns.map(b => b.id), peak: () => Snd.peak(), shareText, get lastShare() { return Platform.lastShare; }, unlockAll(s) { LV.forEach(l => { save.st[l.id] = { s: s || 3, m: 9 }; }); store(); },
+  button(id) { const b = btns.find(q => q.id === id); return b ? { x: V.ox + (b.x + b.w / 2) * V.s, y: V.oy + (b.y + b.h / 2) * V.s } : null; }, buttons: () => btns.map(b => b.id), peak: () => Snd.peak(), shareText, clueText, get lastShare() { return Platform.lastShare; }, unlockAll(s) { LV.forEach(l => { save.st[l.id] = { s: s || 3, m: 9 }; }); store(); },
   icon(size) { const c = document.createElement('canvas'); c.width = c.height = size; paintIcon(c.getContext('2d'), size); return c.toDataURL('image/png'); }, items(n) { return LV[n]; },
 };
 function paintIcon(c, S) {

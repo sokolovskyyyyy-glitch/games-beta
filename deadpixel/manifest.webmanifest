@@ -1,0 +1,32 @@
+{
+ "name": "Dead Pixel",
+ "short_name": "Dead Pixel",
+ "description": "An 8-bit shooter where the screen itself is breaking, and you are the repair.",
+ "lang": "en",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "portrait",
+ "background_color": "#0b0a16",
+ "theme_color": "#0b0a16",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

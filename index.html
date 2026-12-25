@@ -30,6 +30,18 @@
   .cartridge { background: #1e2c86; color: #fff; }
   .cartridge .play { background: #fba331; color: #0b0a16; border-radius: 4px; }
   .cartridge, .cartridge img { border-radius: 6px; }
+  .deadpixel { background: #1a2038; color: #fff; }
+  .deadpixel .play { background: #2fa35a; color: #fff; border-radius: 4px; }
+  .deadpixel, .deadpixel img { border-radius: 6px; }
+  .letterheist { background: #f6e3bf; color: #33272b; }
+  .letterheist .play { background: #e5562c; color: #fff; }
+  .tidyshelf { background: #e7d3b8; color: #3a2a20; }
+  .tidyshelf .play { background: #b5532f; color: #fff; }
+  .crypt { background: #2a1f3d; color: #fff; }
+  .crypt .play { background: #f2c14e; color: #16111f; border-radius: 4px; }
+  .crypt, .crypt img { border-radius: 6px; }
+  .orbitmerge { background: #111742; color: #fff; }
+  .orbitmerge .play { background: #8a7bf5; color: #fff; }
   .rovno { background: #f4ebdd; color: #1c1c1c; }
   .rovno .play { background: #1c1c1c; color: #fff; }
   .how { margin-top: 28px; }
@@ -45,6 +57,7 @@
     .card { flex-direction: column; align-items: flex-start; padding: 24px; gap: 20px; }
     .card img { width: 220px; height: 220px; border-radius: 44px; }
     .cartridge img { border-radius: 6px; }
+    .deadpixel img, .crypt img { border-radius: 6px; }
     .body { display: flex; flex-direction: column; align-items: flex-start; flex: 1; }
     h2 { font-size: 34px; } .card p { font-size: 18px; margin-bottom: 20px; } .play { margin-top: auto; font-size: 19px; padding: 12px 32px; }
     .how ul { grid-template-columns: 1fr 1fr; gap: 24px; }
@@ -68,6 +81,18 @@
       <img src="cartridge/icon-512.png" width="512" height="512" alt="">
       <span class="body"><h2 data-en="Broken Cartridge">Битый картридж</h2>
       <p data-en="A one-finger platformer. The game broke, and you can jump on the pieces.">Платформер одним пальцем: игра сломалась, и по обломкам можно прыгать.</p>
+      <b class="play" data-en="Play">Играть</b></span>
+    </a>
+    <a class="card deadpixel" href="deadpixel/">
+      <img src="deadpixel/icon-512.png" width="512" height="512" alt="">
+      <span class="body"><h2 data-en="Dead Pixel">Dead Pixel</h2>
+      <p data-en="An 8-bit shooter where the screen itself is breaking, and you are the repair.">Восьмибитная стрелялка: ломается сам экран, а ты его чинишь.</p>
+      <b class="play" data-en="Play">Играть</b></span>
+    </a>
+    <a class="card letterheist" href="letterheist/">
+      <img src="letterheist/icon-512.png" width="512" height="512" alt="">
+      <span class="body"><h2 data-en="Letter Heist">Letter Heist</h2>
+      <p data-en="Swipe letters into words, crack the safes, and scram before the alarm.">Слова на английском: веди пальцем по буквам и вскрывай сейфы.</p>
       <b class="play" data-en="Play">Играть</b></span>
     </a>
   </div>

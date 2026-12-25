@@ -330,21 +330,21 @@ const LEVELS = [
   { name: 'Two Lanes', more: 5, open: [0, 1, 1], start: [[1, 80, 2], [2, 200, 2]], feed: [3, 1], goals: [mk(4)], tip: 'Bodies never overtake. Keep twins side by side.' },
   { name: 'Domino', open: [0, 1, 1], start: [[1, 100, 3], [1, 70, 2], [2, 300, 3]], feed: [1], goals: [go('chain', 3)], tip: 'Line up 3, 2, 1, then drop the last Mote.' },
   { name: 'Pair of Moons', start: [[2, 0, 3], [2, 180, 3]], feed: [3, 2, 1], goals: [mk(4, 2)] },
-  { name: 'Slow Fuse', start: [[1, 90, 4], [1, 48, 3], [2, 200, 2]], feed: [3, 2], goals: [go('chain', 4)] },
+  { name: 'Slow Fuse', more: 6, start: [[1, 90, 4], [1, 48, 3], [2, 200, 2]], feed: [3, 2], goals: [go('chain', 4)] },
   { name: 'Rust Rising', start: [[0, 0, 2], [1, 120, 3], [2, 240, 4]], feed: [3, 3, 2], goals: [mk(5, 2)] },
   // 2 The Heron: gravity tugs
   { name: 'First Tug', start: [[1, 60, 3], [0, 60, 1], [2, 70, 1], [2, 40, 2]], feed: [2, 2], goals: [go('pull', 3)], tip: 'A newborn Moon tugs smaller bodies off nearby orbits.' },
   { name: 'Leap', more: 5, start: [[2, 90, 5], [1, 200, 4], [0, 20, 3]], feed: [2, 2, 2], goals: [mk(6)], tip: 'It tugs its own twin too. Wait until they line up.' },
   { name: 'Magnet', start: [[2, 30, 2], [2, 150, 2], [2, 270, 3], [0, 90, 1], [0, 270, 1], [1, 0, 3], [1, 180, 3]], feed: [1, 2, 3], goals: [go('pull', 5)] },
   { name: 'High Tide', start: [[0, 0, 4], [2, 180, 5]], feed: [1, 2, 3, 1], goals: [mk(6, 2)] },
-  { name: 'Ripple', more: 8, start: [[1, 100, 5], [1, 65, 4], [2, 60, 3]], feed: [2, 2, 1], goals: [go('chain', 5)] },
-  { name: 'Undertow', more: 9, start: [[2, 0, 3], [2, 120, 1], [2, 240, 3], [0, 0, 2]], feed: [1, 2, 3, 1], goals: [go('pull', 8), mk(6)] },
+  { name: 'Ripple', more: 12, start: [[1, 100, 5], [1, 65, 4], [1, 35, 3]], feed: [2, 2, 1], goals: [go('chain', 4)] },
+  { name: 'Undertow', more: 9, start: [[2, 0, 4], [2, 120, 1], [2, 240, 3], [0, 0, 2]], feed: [1, 2, 3, 1], goals: [go('pull', 4), mk(6)] },
   // 3 The Anchor: comets and tight space
   { name: 'Wild Comet', start: [[1, 0, 5], [2, 90, 5], [0, 200, 3]], feed: [2, 2, 1], sp: { 1: 'C', 6: 'C' }, goals: [mk(7)], tip: 'A comet races ahead and lifts the first body it hits.' },
   { name: 'Close Orbit', start: [[0, 0, 3], [0, 180, 2], [1, 90, 4]], feed: [2, 2, 2], sp: { 5: 'C' }, goals: [mk(5, 1, 0)], tip: 'This one must be made on the inner orbit.' },
-  { name: 'Steady Hands', open: [1, 1, 0], start: [[1, 40, 4], [1, 200, 3], [0, 100, 2]], feed: [2, 3, 2], calm: true, goals: [mk(6)], tip: 'Fail if any orbit turns red.' },
+  { name: 'Steady Hands', more: 5, open: [1, 1, 0], start: [[1, 40, 4], [1, 5, 3], [0, 100, 2]], feed: [2, 3, 2], calm: true, goals: [mk(6)], tip: 'Fail if any orbit turns red.' },
   { name: 'Three of a Kind', start: [[0, 0, 4], [2, 20, 3], [2, 200, 3]], feed: [1, 2, 3, 1], sp: { 8: 'C' }, goals: [mk(5, 3)] },
-  { name: 'Whipcrack', more: 5, start: [[2, 60, 6], [2, 30, 5], [1, 0, 4]], feed: [2, 2, 1], sp: { 4: 'C' }, goals: [go('chain', 5)] },
+  { name: 'Whipcrack', more: 14, start: [[2, 60, 6], [2, 30, 5], [2, 5, 4]], feed: [2, 2, 1], sp: { 4: 'C' }, goals: [go('chain', 4)], tip: 'Finish the staircase, then drop a twin on its last step.' },
   { name: 'Garden Gate', start: [[1, 0, 5], [2, 180, 6]], feed: [1, 2, 3, 2], sp: { 7: 'C' }, goals: [mk(7), mk(6, 2)] },
   // 4 The Moth: wrecks and black holes
   { name: 'Salvage', start: [[1, 0, 'W'], [1, 120, 'W'], [2, 60, 'W'], [1, 60, 2]], feed: [2, 2], goals: [go('clear', 3)], tip: 'Wrecks never fuse. A merge right next to one crushes it.' },
@@ -356,13 +356,13 @@ const LEVELS = [
   // 5 The Lantern: twin stars
   { name: 'Double or Nothing', start: [[1, 0, 4], [1, 180, 3], [2, 90, 4]], feed: [2, 2, 2], sp: { 1: 'T', 8: 'T' }, goals: [mk(7)], tip: 'While a twin star circles, merges on its orbit jump two sizes.' },
   { name: 'Tractor Beam', start: [[0, 0, 2], [0, 180, 3], [1, 0, 4], [1, 180, 3], [2, 0, 4], [2, 120, 3], [2, 240, 2]], feed: [1, 2, 3, 1], sp: { 9: 'C' }, goals: [go('pull', 10)] },
-  { name: 'Close to the Sun', start: [[0, 0, 4], [1, 90, 5], [2, 180, 4]], feed: [1, 2, 2, 1], sp: { 5: 'T', 12: 'C' }, goals: [go('score', 4000)], tip: 'Inner orbits score up to x3, chains multiply it again.' },
+  { name: 'Close to the Sun', start: [[0, 0, 4], [1, 90, 5], [2, 180, 4]], feed: [1, 2, 2, 1], sp: { 5: 'T', 12: 'C' }, goals: [go('score', 3000)], tip: 'Inner orbits score up to x3, chains multiply it again.' },
   { name: 'Ring Bearer', start: [[0, 0, 4], [1, 0, 5], [2, 180, 6]], feed: [1, 2, 2, 2], sp: { 9: 'C', 13: 'T' }, goals: [mk(8)] },
-  { name: 'Long Echo', more: 10, start: [[1, 100, 6], [1, 57, 5], [1, 20, 4], [2, 0, 3]], feed: [2, 2, 2], sp: { 7: 'C', 14: 'C' }, goals: [go('chain', 6)] },
+  { name: 'Long Echo', more: 10, start: [[1, 100, 6], [1, 57, 5], [1, 20, 4], [1, 350, 3]], feed: [2, 2, 2], sp: { 7: 'C', 14: 'C' }, goals: [go('chain', 6)] },
   { name: 'Hearthstone', start: [[0, 0, 4], [0, 180, 'W'], [1, 90, 5], [2, 0, 4]], feed: [1, 2, 2, 2], sp: { 9: 'T', 14: 'H' }, goals: [mk(7, 1, 0)], tip: 'On the inner orbit only.' },
   // 6 The Crown: everything together
   { name: 'Narrow Crown', open: [0, 1, 1], start: [[1, 0, 6], [2, 0, 7], [2, 180, 5]], feed: [1, 2, 2, 2], sp: { 8: 'C', 16: 'T' }, goals: [mk(8)] },
-  { name: 'Cascade', start: [[2, 100, 7], [2, 63, 6], [2, 32, 5], [1, 0, 4]], feed: [2, 2, 2, 1], sp: { 6: 'C', 12: 'T' }, goals: [go('chain', 7)] },
+  { name: 'Cascade', more: 6, start: [[2, 100, 7], [2, 63, 6], [2, 32, 5], [2, 6, 4]], feed: [2, 2, 2, 1], sp: { 6: 'C', 12: 'T' }, goals: [go('chain', 5)], tip: 'One long staircase on the outer orbit. Do not break it.' },
   { name: 'Gold Rush', start: [[0, 0, 6], [1, 0, 6], [2, 0, 6], [2, 180, 'W']], feed: [1, 2, 2, 2], sp: { 5: 'T', 11: 'C', 17: 'C' }, goals: [go('score', 8000)] },
   { name: 'Clean Sweep', start: [[0, 0, 'W'], [0, 180, 'W'], [1, 0, 'W'], [1, 120, 'W'], [1, 240, 'W'], [2, 0, 'W'], [2, 72, 'W'], [2, 144, 'W'], [2, 216, 'W'], [2, 288, 7]], feed: [1, 2, 2, 2], sp: { 5: 'H', 11: 'C', 16: 'T' }, goals: [go('clear', 9), mk(8)] },
   { name: 'Stormbringer', start: [[0, 0, 6], [1, 0, 7], [2, 0, 8], [2, 180, 5]], feed: [1, 1, 2, 2], sp: { 7: 'C', 11: 'T', 18: 'C' }, goals: [mk(9)] },
@@ -387,7 +387,7 @@ const dailyOpt = key => {
 
 // ---- src/16_pars.js ----
 // Generated by tools/solve.js: level -> [launch limit, left for 3 stars, left for 2 stars]
-const PARS = {"0":[11,5,3],"1":[22,11,9],"2":[8,4,3],"3":[16,6,4],"4":[12,5,3],"5":[20,7,4],"6":[24,9,5],"7":[22,11,9],"8":[20,7,4],"9":[19,7,4],"10":[28,15,12],"11":[34,18,14],"12":[16,6,4],"13":[11,5,3],"14":[20,7,4],"15":[17,6,4],"16":[32,14,11],"17":[30,10,6],"18":[25,9,5],"19":[9,4,2],"20":[14,6,3],"21":[32,11,7],"22":[14,6,3],"23":[40,13,8],"24":[17,6,4],"25":[36,12,7],"26":[16,6,4],"27":[28,9,5],"28":[56,25,18],"29":[22,8,5],"30":[19,7,4],"31":[72,22,13],"32":[33,11,6],"33":[35,12,7],"34":[17,6,4],"35":[22,8,5]};
+const PARS = {"0":[11,5,3],"1":[22,11,9],"2":[8,4,3],"3":[16,6,4],"4":[18,11,9],"5":[20,7,4],"6":[24,9,5],"7":[22,11,9],"8":[20,7,4],"9":[19,7,4],"10":[21,16,14],"11":[31,17,14],"12":[16,6,4],"13":[11,5,3],"14":[22,11,9],"15":[17,6,4],"16":[25,19,17],"17":[30,10,6],"18":[25,9,5],"19":[9,4,2],"20":[14,6,3],"21":[32,11,7],"22":[14,6,3],"23":[40,13,8],"24":[17,6,4],"25":[36,12,7],"26":[16,6,4],"27":[28,9,5],"28":[69,28,21],"29":[22,8,5],"30":[19,7,4],"31":[34,15,11],"32":[33,11,6],"33":[35,12,7],"34":[17,6,4],"35":[22,8,5]};
 
 // ---- src/20_audio.js ----
 // All sound is synthesised: a slow ambient bed plus bells whose pitch climbs with body size and chain.
@@ -496,8 +496,8 @@ const THEMES = {
 let TH = THEMES.midnight;
 const TIERS = [
   { name: 'Wreck', col: '#8b90a0', bio: 'Lost cargo. Fuses with nothing. Crush it with a merge next door.' },
-  { name: 'Mote', col: '#f2d9a0', bio: 'Tiny, brave, sure it will be a star one day.' },
-  { name: 'Pebble', col: '#c9b29b', bio: 'Skips on everything except water.' },
+  { name: 'Mote', col: '#ffe08a', bio: 'Tiny, brave, sure it will be a star one day.' },
+  { name: 'Pebble', col: '#b4cc94', bio: 'Skips on everything except water.' },
   { name: 'Boulder', col: '#b9805a', bio: 'Grumbles about being called a big pebble.' },
   { name: 'Moon', col: '#d8deec', bio: 'Shy. Learned to tug at things from afar.' },
   { name: 'Rust', col: '#f0704a', bio: 'Dusty, warm, forever waiting for visitors.' },
@@ -508,7 +508,7 @@ const TIERS = [
   { name: 'Ember', col: '#e0508a', bio: 'Almost a star. Do not bring it up.' },
   { name: 'Sunlet', col: '#ffe27a', bio: 'The little Mote, all grown up. Two make history.' },
 ];
-const VR = [11, 9.5, 12, 14.5, 17.5, 20.5, 24, 27.5, 30, 34, 37.5, 41];
+const VR = [11, 9.5, 12, 14.5, 17.5, 20.5, 24, 27, 29, 31.5, 33.5, 36];
 const SPECIAL = {
   c: { name: 'Comet', col: '#a8f0ff', bio: 'Races along the orbit and lifts the first body it hits by one size.' },
   h: { name: 'Black hole', col: '#c07aff', bio: 'Swallows everything close to where it lands. Good and bad.' },
@@ -538,8 +538,8 @@ const Spr = {
     const crater = (x, y, q, c) => { g.fillStyle = c; g.beginPath(); g.arc(x * r, y * r, q * r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = r * 0.05; g.beginPath(); g.arc(x * r, y * r, q * r, 0.3, 2.2); g.stroke(); };
     const band = (y, h, c, w) => { g.fillStyle = c; g.beginPath(); g.moveTo(-r, y * r); for (let x = -1; x <= 1.01; x += 0.1) g.lineTo(x * r, (y + Math.sin(x * 5 + y * 9) * (w || 0.03)) * r); for (let x = 1; x >= -1.01; x -= 0.1) g.lineTo(x * r, (y + h + Math.sin(x * 4 + y * 5) * (w || 0.03)) * r); g.fill(); };
     if (t === 0) { g.fillStyle = '#6d7284'; g.beginPath(); [[-1, -.35], [-.3, -.9], [.55, -.75], [1, .1], [.45, .85], [-.55, .7]].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0] * r, p[1] * r)); g.closePath(); g.fill(); g.strokeStyle = '#a9afc0'; g.lineWidth = 1.2; g.stroke(); g.beginPath(); g.moveTo(-r * .3, -r * .9); g.lineTo(r * .1, 0); g.lineTo(r, r * .1); g.moveTo(r * .1, 0); g.lineTo(-r * .55, r * .7); g.stroke(); g.fillStyle = '#ff6a5a'; g.beginPath(); g.arc(-r * .35, 0, r * .16, 0, TAU); g.fill(); }
-    if (t === 1) { disc('#fff6dc', '#e2b868'); g.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 0; i < 5; i++) { const a = R() * TAU; g.beginPath(); g.arc(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, 0.9, 0, TAU); g.fill(); } }
-    if (t === 2) { lump('#eadbc8', '#94795f', 9, 0.16); crater(0.45, -0.35, 0.16, 'rgba(80,60,45,.35)'); crater(-0.5, 0.45, 0.12, 'rgba(80,60,45,.35)'); }
+    if (t === 1) { disc('#fff8d8', '#f0b840'); g.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 0; i < 5; i++) { const a = R() * TAU; g.beginPath(); g.arc(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, 0.9, 0, TAU); g.fill(); } }
+    if (t === 2) { lump('#dcebc0', '#6c8656', 9, 0.16); crater(0.45, -0.35, 0.16, 'rgba(50,70,40,.35)'); crater(-0.5, 0.45, 0.12, 'rgba(50,70,40,.35)'); }
     if (t === 3) { lump('#dba27a', '#74452c', 8, 0.2); crater(0.45, -0.4, 0.2, 'rgba(70,35,20,.4)'); crater(-0.6, -0.1, 0.14, 'rgba(70,35,20,.4)'); crater(0.1, 0.65, 0.15, 'rgba(70,35,20,.4)'); }
     if (t === 4) { disc('#ffffff', '#a4aec8'); clip(() => { crater(0.5, -0.45, 0.22, 'rgba(110,120,155,.4)'); crater(-0.55, -0.5, 0.15, 'rgba(110,120,155,.4)'); crater(-0.65, 0.4, 0.2, 'rgba(110,120,155,.35)'); crater(0.35, 0.65, 0.13, 'rgba(110,120,155,.4)'); }); }
     if (t === 5) { disc('#ffa070', '#b83a22'); clip(() => { band(-0.35, 0.16, 'rgba(120,25,15,.25)', 0.06); band(0.45, 0.22, 'rgba(120,25,15,.3)', 0.07); g.fillStyle = 'rgba(255,245,235,.85)'; g.beginPath(); g.ellipse(0, -r, r * 0.5, r * 0.22, 0, 0, TAU); g.fill(); }); }
@@ -605,7 +605,7 @@ const Bg = { c: null, st: [], w: 0, h: 0,
 
 // ---- src/40_field.js ----
 // The sky: orbits, bodies, aiming and effects. World origin is the star; FS scales it to the screen.
-const FS = 0.955;
+const FS = 0.94;
 const Fx = { p: [], ring: [], txt: [], ghost: [], shake: 0, flash: 0, starHit: 0, banner: null,
   reset() { Fx.p = []; Fx.ring = []; Fx.txt = []; Fx.ghost = []; Fx.shake = 0; Fx.flash = 0; Fx.banner = null; },
   burst(x, y, n, col, sp, life) { for (let i = 0; i < n && Fx.p.length < 420; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); Fx.p.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0, m: life * (0.5 + Math.random() * 0.7), col, r: 1 + Math.random() * 2.2 }); } },
@@ -697,7 +697,9 @@ const Field = {
     }
     if (aim && aim.R) { g.setLineDash([4, 5]); g.strokeStyle = '#fff'; g.globalAlpha = 0.45; g.lineWidth = 1.5; const p = pol(aim.o, aim.a); g.beginPath(); g.arc(p[0], p[1], aim.R, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     // bodies
-    for (let o = 0; o < 3; o++) for (const b of S.orb[o]) {
+    const all = []; for (let o = 0; o < 3; o++) for (const b of S.orb[o]) all.push([o, b]);
+    all.sort((p, q) => itemR(q[1]) - itemR(p[1]) || p[1].id - q[1].id); // small ones stay visible in front of giants
+    for (const [o, b] of all) {
       const ex = (S.rem || 0) * Sim.speed(S, o) * Sim.own(b), p = pol(o, b.a + ex), pop = b.age < 0.35 ? 0.55 + 0.45 * backOut(b.age / 0.35) : 1;
       const hap = b.age < 0.9 && b.t > 1 && S.tick > 60 ? 1 : 0, mt = aim && aim.on === b.id;
       if (mt) { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.globalAlpha = 0.7 + 0.3 * Math.sin(T * 10); g.beginPath(); g.arc(p[0], p[1], itemR(b) + 6, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -731,10 +733,12 @@ const Field = {
 // ---- src/50_ui.js ----
 // Screens. Buttons are registered while drawing; input asks the list which one was hit.
 const UI = { btns: [], down: null, H: 844, top: 0, bot: 0, scr: 'title', page: 0, toast: null, T: 0, t0: 0, codex: 0, note: '',
-  go(s) { UI.scr = s; UI.t0 = UI.T; UI.down = null; UI.note = ''; },
-  age: () => UI.T - UI.t0,
+  go(s) { UI.scr = s; UI.arm = null; UI.t0 = UI.T; UI.down = null; UI.note = ''; },
+  age: () => UI.T - UI.t0, arm: null,
+  // end screens ignore input for a moment: the finger may still be playing
+  locked: () => (UI.scr === 'result' || UI.scr === 'over') && UI.age() < 0.7,
   tip(title, text, col, pri) { if (UI.toast && UI.toast.pri && !pri && UI.toast.l < 5) return; UI.toast = { title, text, col: col || TH.acc, l: 0, pri }; },
-  drawToast(g, ty) { const t = UI.toast; if (!t) return; g.globalAlpha = clamp(Math.min(t.l * 5, (6 - t.l) * 3), 0, 1); panel(g, 20, ty, 350, 68, 18); txt(g, t.title, 38, ty + 19, 15.5, t.col, 'left', 800, 314); wrap(g, t.text, 38, ty + 38, 318, 13, 'rgba(255,255,255,.9)', 'left', 16); g.globalAlpha = 1; },
+  drawToast(g, ty) { const t = UI.toast; if (!t) return; g.globalAlpha = clamp(Math.min(t.l * 5, (6 - t.l) * 3), 0, 1); panel(g, 20, ty, 350, 62, 18); txt(g, t.title, 38, ty + 16, 15, t.col, 'left', 800, 314); wrap(g, t.text, 38, ty + 34, 318, 12.8, 'rgba(255,255,255,.9)', 'left', 15); g.globalAlpha = 1; },
 };
 const txt = (g, s, x, y, size, col, al, w, max) => { g.font = (w || 600) + ' ' + size + 'px ' + FONT; g.textAlign = al || 'center'; g.textBaseline = 'middle'; g.fillStyle = col || '#fff'; if (max) { const m = g.measureText(s).width; if (m > max) g.font = (w || 600) + ' ' + size * max / m + 'px ' + FONT; } g.fillText(s, x, y); };
 const wrap = (g, s, x, y, w, size, col, al, lh, wt) => { g.font = (wt || 500) + ' ' + size + 'px ' + FONT; const L = []; let c = ''; for (const q of s.split(' ')) { const n = c ? c + ' ' + q : q; if (g.measureText(n).width > w && c) { L.push(c); c = q; } else c = n; } L.push(c); L.forEach((l, i) => txt(g, l, x, y + i * (lh || size * 1.35), size, col, al, wt || 500)); return L.length; };
@@ -755,10 +759,24 @@ const star5 = (g, x, y, r, on) => { g.beginPath(); for (let i = 0; i < 10; i++) 
 const back = (g, fn) => { btn(g, 'back', 14, UI.top + 8, 44, 44, '', fn); g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(39, UI.top + 21); g.lineTo(31, UI.top + 30); g.lineTo(39, UI.top + 39); g.stroke(); };
 const head = (g, s) => txt(g, s, 195, UI.top + 30, 22, '#fff', 'center', 800, 250);
 const goalText = q => q.g === 'make' ? (q.n > 1 ? 'Make ' + q.n + ' × ' + TIERS[q.t].name : 'Make a ' + TIERS[q.t].name).replace('a Ember', 'an Ember') + (q.o === 0 ? ' on the inner orbit' : '') : q.g === 'chain' ? 'Light the comet: chain ×' + q.n : q.g === 'clear' ? 'Clear ' + q.n + ' wrecks' : q.g === 'pull' ? 'Tug ' + q.n + ' bodies by gravity' : q.g === 'score' ? 'Score ' + fmt(q.n) : 'Set off a supernova';
+// a small picture of what the goal asks for
+const goalIcon = (g, q, x, y, r) => {
+  if (q.g === 'make') drawBody(g, { k: 'b', t: q.t }, x, y, q.t === 8 ? r * 0.72 : r, { T: UI.T, id: 3, mood: 1 });
+  else if (q.g === 'clear') drawBody(g, { k: 'w', t: 0 }, x, y, r * 0.8, { T: 0, id: 1 });
+  else if (q.g === 'chain') drawBody(g, { k: 'c', t: 0 }, x + 3, y, r * 0.9, { T: UI.T, dir: -0.6 });
+  else if (q.g === 'nova') drawBody(g, { k: 'b', t: TOP }, x, y, r, { T: UI.T, id: 3, mood: 1 });
+  else if (q.g === 'pull') { drawBody(g, { k: 'b', t: 4 }, x - 2, y, r * 0.75, { T: UI.T, id: 3 }); g.strokeStyle = '#fff'; g.lineWidth = 1.3; g.globalAlpha *= 0.7; g.beginPath(); g.arc(x - 2, y, r * 1.15, -0.9, 0.9); g.stroke(); g.globalAlpha /= 0.7; }
+  else star5(g, x, y, r * 0.9, 1);
+};
 const toggles = (g, y) => {
   btn(g, 'music', 45, y, 145, 48, 'Music: ' + (Save.d.music ? 'on' : 'off'), () => { Save.d.music = !Save.d.music; Snd.set('music', Save.d.music); Save.put(); }, { size: 15, sel: Save.d.music });
   btn(g, 'sfx', 200, y, 145, 48, 'Sounds: ' + (Save.d.sfx ? 'on' : 'off'), () => { Save.d.sfx = !Save.d.sfx; Snd.set('sfx', Save.d.sfx); Save.put(); }, { size: 15, sel: Save.d.sfx });
 };
+// a button that needs a second tap; the second tap counts only after 0.4 s
+function btn2(g, id, x, y, w, h, label, ask, fn, o) {
+  const a = UI.arm && UI.arm.id === id && UI.T - UI.arm.t < 4 ? UI.arm : null; if (UI.arm && UI.arm.id === id && !a) UI.arm = null;
+  btn(g, id, x, y, w, h, a ? ask : label, () => { if (!a) { UI.arm = { id, t: UI.T }; Snd.warn(); } else if (UI.T - a.t > 0.4) { UI.arm = null; fn(); } }, Object.assign({}, o, a ? { sel: 1 } : null));
+}
 const Screens = {
   title(g) {
     const H = UI.H, T = UI.T, cy = UI.top + (H - UI.top - UI.bot) * 0.3 + 32, k = Math.min(1, (H - 300) / 480);
@@ -772,7 +790,7 @@ const Screens = {
     const y = H - UI.bot - 292, d = Save.d, key = dayKey(), open = LEVELS.length, done = Object.keys(d.stars).length;
     btn(g, 'play', 45, y, 300, 64, d.run ? 'CONTINUE' : 'PLAY', () => d.run ? Game.resume() : Game.playMain(), { main: 1, size: 23, sub: d.run ? 'endless run · ' + fmt(d.run.score) : d.best ? 'endless · best ' + fmt(d.best) : undefined });
     btn(g, 'sky', 45, y + 76, 300, 56, 'Constellations', () => { UI.page = clamp(UI.page, 0, 5); UI.go('map'); }, { sub: done + ' of ' + open + ' puzzles · ' + Save.stars() + ' stars' });
-    btn(g, 'daily', 45, y + 142, 300, 56, 'Daily Sky', () => d.daily[key] ? UI.go('daily') : Game.start('daily'), { sub: d.daily[key] ? 'done today · ' + fmt(d.daily[key].s) : 'same sky for everyone · one try' });
+    btn(g, 'daily', 45, y + 142, 300, 56, 'Daily Sky', () => d.daily[key] ? UI.go('daily') : Game.dailyDoor(), { sub: d.daily[key] ? 'done today · ' + fmt(d.daily[key].s) : 'same sky for everyone · one try' });
     btn(g, 'codex', 45, y + 208, 94, 46, 'Codex', () => UI.go('codex'), { size: 14.5 }); btn(g, 'themes', 148, y + 208, 94, 46, 'Themes', () => UI.go('themes'), { size: 14.5 }); btn(g, 'more', 251, y + 208, 94, 46, 'Options', () => UI.go('options'), { size: 14.5 });
   },
   map(g) {
@@ -804,9 +822,15 @@ const Screens = {
     ks.forEach((k, i) => { const t = THEMES[k], own = Save.d.themes[k], y = y0 + i * h; btn(g, 'th_' + k, 24, y, 342, h - 8, '', () => { Save.d.theme = k; Save.put(); Game.setTheme(k); Snd.ok(); }, { off: !own, r: 20, sel: Save.d.theme === k }); const m = y + (h - 8) / 2; g.globalAlpha = own ? 1 : 0.45; const q = g.createRadialGradient(62, m - 4, 2, 66, m, 20); q.addColorStop(0, t.star[0]); q.addColorStop(0.6, t.star[1]); q.addColorStop(1, t.star[2]); g.fillStyle = q; g.beginPath(); g.arc(66, m, 13, 0, TAU); g.fill(); g.strokeStyle = t.line; g.lineWidth = 2; g.beginPath(); g.arc(66, m, 22, 0, TAU); g.stroke(); g.fillStyle = t.neb[1]; g.beginPath(); g.arc(85, m - 10, 5, 0, TAU); g.fill();
       txt(g, t.name, 108, m - 10, 17, '#fff', 'left', 750); g.globalAlpha = own ? 0.7 : 0.85; txt(g, own ? (Save.d.theme === k ? 'In use' : 'Tap to use') : t.how, 108, m + 12, 13.5, '#fff', 'left', 550, 240); g.globalAlpha = 1; });
   },
+  dailyintro(g) {
+    back(g, () => UI.go('title')); head(g, 'Daily Sky'); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 200, nw = !Save.d.lesson; panel(g, 25, y, 340, 400);
+    drawBody(g, { k: 'b', t: 8 }, 195, y + 62, 32, { T: UI.T, id: 2, mood: 0 }); txt(g, 'One sky, one counted try', 195, y + 122, 21, '#fff', 'center', 800, 300); wrap(g, DAILY_N + ' bodies, no timer, the same for everyone today. You may leave and come back until midnight.', 195, y + 152, 290, 14.5, 'rgba(255,255,255,.8)');
+    if (nw) { txt(g, 'New here? The lesson takes a minute.', 195, y + 218, 14.5, TH.acc, 'center', 700); btn(g, 'lessonfirst', 45, y + 240, 300, 60, 'Lesson first', () => Game.lessonThen({ scr: 'dailyintro' }), { main: 1, size: 19 }); btn(g, 'dstart', 45, y + 316, 300, 50, 'Start anyway', () => Game.start('daily'), { size: 16 }); }
+    else { btn(g, 'dstart', 45, y + 240, 300, 60, 'Start today’s sky', () => Game.start('daily'), { main: 1, size: 19 }); btn(g, 'home', 45, y + 316, 300, 50, 'Not now', () => UI.go('title'), { size: 16 }); }
+  },
   options(g) {
     back(g, () => UI.go('title')); head(g, 'Options'); const y = UI.top + 84, d = Save.d; toggles(g, y);
-    btn(g, 'lesson', 45, y + 62, 300, 50, 'Replay the lesson', () => Game.start('lesson'), { size: 16 }); btn(g, 'help', 45, y + 124, 300, 50, 'How it works', () => UI.go('help'), { size: 16 });
+    btn(g, 'lesson', 45, y + 62, 300, 50, 'Replay the lesson', () => Game.lessonThen({ scr: 'title' }), { size: 16 }); btn(g, 'help', 45, y + 124, 300, 50, 'How it works', () => UI.go('help'), { size: 16 });
     panel(g, 45, y + 192, 300, 176); [['Best endless score', fmt(d.best)], ['Biggest body', d.bestTier ? TIERS[d.bestTier].name : '–'], ['Longest chain', d.bestChain ? '×' + d.bestChain : '–'], ['Merges', fmt(d.merges)], ['Supernovas', fmt(d.novas)], ['Daily streak', String(Game.streak())]].forEach((r, i) => { txt(g, r[0], 65, y + 216 + i * 26, 15, 'rgba(255,255,255,.7)', 'left'); txt(g, r[1], 325, y + 216 + i * 26, 15, '#fff', 'right', 750); });
     wrap(g, 'Privacy: the game collects nothing and sends nothing. Progress is kept on this device only.', 195, y + 396, 300, 13, 'rgba(255,255,255,.55)');
   },
@@ -825,13 +849,13 @@ const Screens = {
     dim(g, 0.66); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 220, G = Game; panel(g, 25, y, 340, 440); txt(g, 'Paused', 195, y + 40, 26, '#fff', 'center', 800); const S = G.S;
     txt(g, G.mode === 'level' ? 'Puzzle ' + (G.lv + 1) + ' · ' + LEVELS[G.lv].name : G.mode === 'daily' ? 'Daily Sky' : 'Score ' + fmt(S.score), 195, y + 70, 15, 'rgba(255,255,255,.7)');
     btn(g, 'resume', 45, y + 96, 300, 60, 'Resume', () => G.unpause(), { main: 1, size: 20 }); toggles(g, y + 170); btn(g, 'help', 45, y + 230, 300, 48, 'How it works', () => { G.wasPaused = 1; UI.go('help'); }, { size: 16 });
-    btn(g, 'restart', 45, y + 290, 300, 48, 'Restart', () => G.restart(), { size: 16, off: G.mode === 'daily' && !G.practice }); btn(g, 'home', 45, y + 350, 300, 48, 'Menu', () => G.quit(), { size: 16 }); txt(g, G.mode === 'endless' ? 'Your run is saved' : G.mode === 'daily' && !G.practice ? 'Your sky is saved until midnight' : 'Leaving drops this attempt', 195, y + 418, 13, 'rgba(255,255,255,.55)');
+    const rs = { size: 16, off: G.mode === 'daily' && !G.practice }; if (G.mode === 'endless' || S.used > 9) btn2(g, 'restart', 45, y + 290, 300, 48, 'Restart', G.mode === 'endless' ? 'Tap again to end this run' : 'Tap again to start over', () => G.restart(), rs); else btn(g, 'restart', 45, y + 290, 300, 48, 'Restart', () => G.restart(), rs); btn(g, 'home', 45, y + 350, 300, 48, 'Menu', () => G.quit(), { size: 16 }); txt(g, G.mode === 'endless' ? 'Your run is saved' : G.mode === 'daily' && !G.practice ? 'Your sky is saved until midnight' : 'Leaving drops this attempt', 195, y + 418, 13, 'rgba(255,255,255,.55)');
   },
   result(g) { // level finished
     const S = Game.S, a = UI.age(), win = S.end === 'win', L = LEVELS[Game.lv]; dim(g, Math.min(0.62, a)); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 190; g.globalAlpha = clamp(a * 3, 0, 1); panel(g, 25, y, 340, 380);
     txt(g, win ? (Game.gotStars === 3 ? 'Flawless' : 'Constellation lit') : S.why === 'star' ? 'It fell into the star' : S.why === 'red' ? 'An orbit overfilled' : 'Out of bodies', 195, y + 42, 25, '#fff', 'center', 800, 300); txt(g, (Game.lv + 1) + ' · ' + L.name, 195, y + 72, 15, 'rgba(255,255,255,.65)');
     if (win) { for (let i = 0; i < 3; i++) { const k = clamp((a - 0.35 - i * 0.28) * 3, 0, 1); star5(g, 115 + i * 80, y + 130, 31, 0); if (i < Game.gotStars && k > 0) { star5(g, 115 + i * 80, y + 130, 31 * backOut(k), 1); if (k > 0 && Game.starSnd === i) { Snd.star(i); Game.starSnd++; } } } const P = PARS[Game.lv]; txt(g, S.used + ' launched' + (Game.gotStars < 3 ? ' · three stars at ' + (P[0] - P[1]) + ' or fewer' : ''), 195, y + 186, 15, 'rgba(255,255,255,.8)'); }
-    else { L.goals.forEach((q, i) => txt(g, goalText(q) + '  (' + Math.min(q.n, Sim.goalValue(S, q)) + '/' + fmt(q.n) + ')', 195, y + 116 + i * 24, 15.5, '#fff', 'center', 600, 300)); wrap(g, S.why === 'star' || S.why === 'red' ? 'Watch the coloured arcs: when they close the circle, the orbit is full.' : L.tip || 'Build in order: big, smaller, smallest, all on one orbit.', 195, y + 172, 290, 14, 'rgba(255,255,255,.65)'); }
+    else { L.goals.forEach((q, i) => { g.font = '600 15.5px ' + FONT; goalIcon(g, q, 205 - Math.min(270, g.measureText(goalText(q) + '  (' + Math.min(q.n, Sim.goalValue(S, q)) + '/' + fmt(q.n) + ')').width) / 2 - 18, y + 116 + i * 24, 10); }); L.goals.forEach((q, i) => txt(g, goalText(q) + '  (' + Math.min(q.n, Sim.goalValue(S, q)) + '/' + fmt(q.n) + ')', 205, y + 116 + i * 24, 15.5, '#fff', 'center', 600, 270)); wrap(g, S.why === 'star' || S.why === 'red' ? 'Watch the coloured arcs: when they close the circle, the orbit is full.' : L.tip || 'Build in order: big, smaller, smallest, all on one orbit.', 195, y + 172, 290, 14, 'rgba(255,255,255,.65)'); }
     const nx = Game.lv + 1 < LEVELS.length && Save.skyOpen((Game.lv + 1) / 6 | 0); if (win && nx) btn(g, 'nextlv', 45, y + 220, 300, 60, 'Next puzzle', () => Game.start('level', Game.lv + 1), { main: 1, size: 19 }); else btn(g, 'restart', 45, y + 220, 300, 60, win ? 'Play again' : 'Try again', () => Game.restart(), { main: 1, size: 19 });
     btn(g, 'map', 45, y + 296, 145, 50, 'Map', () => { UI.page = Game.lv / 6 | 0; Game.S = null; UI.go('map'); }, { size: 16 }); if (win && nx) btn(g, 'restart', 200, y + 296, 145, 50, 'Again', () => Game.restart(), { size: 16 }); else btn(g, 'home', 200, y + 296, 145, 50, 'Menu', () => Game.quit(), { size: 16 }); g.globalAlpha = 1; UI.drawToast(g, UI.H - UI.bot - 78);
   },
@@ -850,24 +874,35 @@ const Game = {
   S: null, mode: '', lv: 0, practice: 0, paused: false, wasPaused: 0, acc: 0, endT: 0, aim: null, pend: null, gotStars: 0, starSnd: 0, newBest: 0, dkey: '', les: null, kb: { o: 1, a: TAU / 4 }, seed: null, frozen: false, fail: { lv: -1, n: 0 },
   V: { cy: 300, trayY: 600 },
   setTheme(k) { TH = THEMES[k] || THEMES.midnight; if (Bg.w) Bg.build(Bg.w, Bg.h); },
-  playMain() { Game.start(Save.d.lesson ? 'endless' : 'lesson'); },
+  after: null, // where the lesson leads: {mode, a} or {scr}
+  playMain() { if (Save.d.lesson) Game.start('endless'); else Game.lessonThen({ mode: 'endless' }); },
+  lessonThen(next) { Game.after = next; Game.start('lesson'); },
+  dailyDoor() { const r = Save.d.drun; if (r && r.key === dayKey()) Game.start('daily'); else UI.go('dailyintro'); },
+  // a run's score counts towards the record however the run is left
+  bank(S) { const d = Save.d; if (!S || S.mode !== 'endless' || DEMO) return; d.best = Math.max(d.best, S.score); },
   start(mode, a) {
+    if (mode === 'level' && !Save.d.lesson) { Game.lessonThen({ mode, a }); return; } // newcomers learn to launch first
     Fx.reset(); UI.toast = null; Game.mode = mode; Game.practice = 0; Game.acc = 0; Game.endT = 0; Game.aim = null; Game.pend = null; Game.paused = false; Game.wasPaused = 0; Game.newBest = 0; Game.les = null; Game.kb = { o: 1, a: TAU / 4 };
-    if (mode === 'endless') { const s = Game.seed !== null ? Game.seed : (Math.random() * 2147483647) | 0; Game.S = Sim.create({ mode, seed: s }); Save.d.runs++; Save.d.run = null; }
+    if (mode === 'endless') { const s = Game.seed !== null ? Game.seed : (Math.random() * 2147483647) | 0; Game.bank(Save.d.run); Game.S = Sim.create({ mode, seed: s }); Game.S.best0 = Save.d.best; Save.d.runs++; Save.d.run = null; }
     if (mode === 'level') {
       Game.lv = a; if (Game.fail.lv !== a) Game.fail = { lv: a, n: 0 }; const extra = Math.min(9, (Game.fail.n / 2 | 0) * 3); Game.S = Sim.create(levelOpt(a, PARS[a][0] + extra)); const o = Game.S.open; Game.kb.o = o[1] ? 1 : 0; const L = LEVELS[a]; if (extra) UI.tip('A little help', extra + ' more bodies this time.'); else if (L.tip) UI.tip(L.name, L.tip);
     }
     if (mode === 'daily') { Game.dkey = dayKey(); const r = Save.d.drun; if (!a && r && r.key === Game.dkey) { Game.S = Game.revive(r.S); } else { Game.S = Sim.create(dailyOpt(Game.dkey)); UI.tip('Daily Sky', DAILY_N + ' bodies, no timer. Everyone gets this same sky today.'); } Game.practice = a ? 1 : 0; }
-    if (mode === 'lesson') { Game.S = Sim.create({ mode: 'lesson', seed: 7, seq: [1, 2], start: [[1, 90, 1], [2, 10, 1]] }); Game.les = { st: 0, t: 0 }; }
+    if (mode === 'lesson') { Game.S = Sim.create({ mode: 'lesson', seed: 7, seq: [1], start: [[1, 90, 1]] }); Game.les = { st: 0, t: 0, miss: 0, msg: '' }; }
     Save.put(); UI.go('play');
   },
   revive(S) { S.ev = []; S.aim = null; return S; },
   resume() { const r = Save.d.run; Game.start('endless'); Save.d.runs--; try { Game.S = Game.revive(JSON.parse(JSON.stringify(r))); } catch (e) {} UI.tip('Welcome back', 'Your sky is just as you left it.'); Game.pause(); },
-  restart() { Game.start(Game.mode, Game.mode === 'level' ? Game.lv : Game.mode === 'daily' ? 1 : undefined); },
+  restart() {
+    const S = Game.S, d = Save.d; let note = null;
+    if (Game.mode === 'endless' && S && !S.end && UI.scr === 'pause') { Game.bank(S); d.run = null; note = S.score; }
+    Game.start(Game.mode, Game.mode === 'level' ? Game.lv : Game.mode === 'daily' ? 1 : undefined);
+    if (note) { UI.tip(note >= d.best ? 'Record kept: ' + fmt(note) : 'Last run: ' + fmt(note), 'It counts. Here is a fresh sky.'); Game.awards(); Save.put(); }
+  },
   pause() { if (UI.scr !== 'play' || !Game.S || Game.S.end) return; Game.paused = true; Game.aim = null; Game.pend = null; Game.keep(); UI.go('pause'); },
   unpause() { Game.paused = false; Game.wasPaused = 0; UI.go('play'); },
   // store an unfinished run so that closing the page loses nothing
-  keep() { const S = Game.S; if (!S || S.end || DEMO) return; const c = Object.assign({}, S, { ev: [], aim: null }); if (Game.mode === 'endless') Save.d.run = c; else if (Game.mode === 'daily' && !Game.practice) Save.d.drun = { key: Game.dkey, S: c }; Save.put(); },
+  keep() { const S = Game.S; if (!S || S.end || DEMO) return; const c = Object.assign({}, S, { ev: [], aim: null }); if (Game.mode === 'endless') { Save.d.run = c; Game.bank(S); } else if (Game.mode === 'daily' && !Game.practice) Save.d.drun = { key: Game.dkey, S: c }; Save.put(); },
   quit() { if (Game.S && !Game.S.end) Game.keep(); Game.S = null; Game.paused = false; UI.go('title'); },
   streak() { const k = dayKey(), y = new Date(); y.setDate(y.getDate() - 1); return Save.d.lastDaily === k || Save.d.lastDaily === dayKey(y) ? Save.d.streak : 0; },
   share() {
@@ -885,7 +920,7 @@ const Game = {
       else Game.fail.n++;
       UI.go('result');
     } else {
-      if (Game.mode === 'endless') { Game.newBest = S.score > d.best ? 1 : 0; d.best = Math.max(d.best, S.score); d.run = null; }
+      if (Game.mode === 'endless') { Game.newBest = S.score > (S.best0 === undefined ? d.best : S.best0) ? 1 : 0; d.best = Math.max(d.best, S.score); d.run = null; }
       if (Game.mode === 'daily' && !Game.practice && !d.daily[Game.dkey]) {
         const y = new Date(Game.dkey + 'T12:00:00'); y.setDate(y.getDate() - 1); d.streak = d.lastDaily === dayKey(y) ? d.streak + 1 : 1; d.lastDaily = Game.dkey; d.daily[Game.dkey] = { s: S.score, t: S.bestTier, c: S.bestChain }; d.drun = null;
       }
@@ -933,18 +968,40 @@ const Game = {
   meet(k, title, text, col) { if (Save.d.seen[k]) return; Save.d.seen[k] = 1; UI.tip(title, text, col || (SPECIAL[k] ? SPECIAL[k].col : '#c9cede'), 1); Save.put(); },
   // ---- the lesson: a finger shows, the player repeats
   LT: ['Drag to an orbit and let go', 'Twins fuse. Drop this one on its twin', 'Order matters: park it next to the Boulder', 'Now drop its twin and watch the chain', ''],
-  lesson(dt) {
-    const S = Game.S, L = Game.les; L.t += dt; if (L.st >= 4) return;
-    const calm = !S.fly.length && S.quiet > 0.7, need = [1, 2, 2, 2][L.st];
-    const b3 = S.orb[1].find(b => b.t === 3), b2 = S.orb[1].find(b => b.t === 2);
-    if (L.st === 0 && S.made[2]) { L.st = 1; L.t = 0; } else if (L.st === 1 && S.made[3]) { L.st = 2; L.t = 0; S.cur = Sim.item(2); }
-    else if (L.st === 2 && calm && b3 && b2 && L.t > 0.6) { L.st = 3; L.t = 0; S.cur = Sim.item(2); const o = 2; if (S.orb[2].length < 3) { Sim.add(S, 2, b3.a + 0.25, Sim.item(2)); Sim.add(S, 0, b3.a - 0.3, Sim.item(1)); } }
-    else if (S.made[4]) { L.st = 4; L.t = 0; }
-    else if (!S.cur && calm) S.cur = Sim.item(need); // missed: here is another one
-    S.next = null; if (L.st < 4) { let f = 0; for (let o = 0; o < 3; o++) f = Math.max(f, Sim.fill(S, o)); if (f > 0.8) Game.start('lesson'); }
+  LM: ['Almost. Drop it right on the little Mote', 'Almost. Drop it right on its twin', 'Same orbit, please: next to the Boulder', 'So close. Drop it right on the Pebble', ''],
+  // every step can be rebuilt from scratch, so no launch can leave the player stuck
+  lessonSet(st) {
+    const S = Game.S, L = Game.les; let m = null; for (const b of S.orb[1]) if (b.k === 'b' && (!m || b.t > m.t)) m = b; const a = m ? m.a : TAU / 4;
+    for (let o = 0; o < 3; o++) for (const b of S.orb[o]) { const p = pol(o, b.a); Fx.burst(p[0], p[1], 5, itemCol(b), 40, 0.5); }
+    S.orb = [[], [], []]; S.fly = []; S.over = [0, 0, 0]; S.made.fill(0); S.end = null; S.chain = 0; Game.pend = null; Sim.add(S, 1, a, Sim.item([1, 2, 3, 3][st]));
+    if (st === 3) Sim.add(S, 1, a - 46 / RAD[1], Sim.item(2)); Game.lessonStep(st);
   },
-  lessonTarget() { const S = Game.S, L = Game.les; if (!L || !S.cur || L.st > 3) return null; const t = S.cur.t; let b = S.orb[1].find(q => q.t === t) || S.orb[2].find(q => q.t === t && L.st < 2); if (L.st === 2) { b = S.orb[1].find(q => q.t === 3); return b && { o: 1, a: mod(b.a - 0.45, TAU) }; } return b ? { o: S.orb[1].includes(b) ? 1 : 2, a: b.a } : null; },
-  lessonEnd() { Save.d.lesson = 1; Save.put(); Game.start('endless'); },
+  lessonStep(st) {
+    const S = Game.S, L = Game.les; L.st = st; L.t = 0; L.msg = ''; S.used = 0; if (st < 4) S.cur = Sim.item([1, 2, 2, 2][st]);
+    if (st === 3) { const b = S.orb[1].find(q => q.t === 3); Sim.add(S, 2, b.a + 0.22, Sim.item(2)); Sim.add(S, 0, b.a - 0.1, Sim.item(1)); }
+  },
+  lesson(dt) {
+    const S = Game.S, L = Game.les; L.t += dt; S.next = null; if (L.st >= 4) return;
+    const calm = !S.cur && !S.fly.length && S.quiet > 0.9, L1 = S.orb[1], b3 = L1.find(b => b.t === 3), b2 = L1.find(b => b.t === 2);
+    if (L.st === 3 && b3) for (const [o, d] of [[2, 0.22], [0, -0.1]]) for (const b of S.orb[o]) if (S.cur) b.a = mod(b3.a + d, TAU); // passers-by keep pace
+    if (L.st === 0 && S.made[2] && calm && b2) Game.lessonStep(1);
+    else if (L.st === 1 && S.made[3] && calm && b3) Game.lessonStep(2);
+    else if (L.st === 2 && !S.cur && !S.fly.length && b3 && b2) { // let the Pebble roll up to the Boulder first
+      const d = wrapPi(b2.a - b3.a), gap = Math.abs(d) * RAD[1] - (arcOf(b2) + arcOf(b3)) / 2; L.msg = 'Good. Let it roll up to the Boulder';
+      if (gap > 1) b2.a = mod(b2.a - (d < 0 ? -1 : 1) * Math.min(gap, 90 * dt) / RAD[1], TAU); else if (S.quiet > 0.5) { for (const o of [0, 2]) S.orb[o] = []; Game.lessonStep(3); }
+    }
+    else if (S.made[4]) { L.st = 4; L.t = 0; S.cur = null; }
+    else if (calm || S.end) { const st = L.st; L.miss++; Game.lessonSet(st); L.msg = Game.LM[st]; }
+  },
+  lessonTarget() {
+    const S = Game.S, L = Game.les; if (!L || !S.cur || L.st > 3) return null; const L1 = S.orb[1];
+    if (L.st === 2) { const b = L1.find(q => q.t === 3); return b ? { o: 1, a: mod(b.a - 0.45, TAU) } : null; }
+    const b = L1.find(q => q.t === S.cur.t); return b ? { o: 1, a: b.a } : null;
+  },
+  lessonEnd() {
+    const n = Game.after || { mode: 'endless' }; Game.after = null; Save.d.lesson = 1; Save.put(); Game.les = null;
+    if (n.scr || (n.mode === 'endless' && Save.d.run)) { Game.S = null; UI.go(n.scr || 'title'); } else Game.start(n.mode, n.a);
+  },
   demoT: 1.2,
   demo(dt) { const S = Game.S; Game.demoT -= dt; if (Game.demoT > 0 || !Sim.canLaunch(S)) return; if (!Game.dm) { const q = Bot.think(S, [0], 50); if (!q.length) return; Game.dm = q[0].mv; Game.setAim(Game.dm[1], Game.dm[2]); Game.demoT = 0.35; return; } Game.launch(Game.aim ? Game.aim.o : Game.dm[1], Game.aim ? Game.aim.raw : Game.dm[2]); Game.dm = null; Game.aim = null; Game.demoT = 0.5; },
   // ---- HUD
@@ -955,11 +1012,11 @@ const Game = {
     if (live) { btn(g, 'pause', 332, top + 8, 46, 46, '', () => Game.pause()); g.fillStyle = '#fff'; g.fillRect(348, top + 22, 5, 18); g.fillRect(357, top + 22, 5, 18); }
     if (Game.mode === 'level') {
       txt(g, (Game.lv + 1) + ' · ' + LEVELS[Game.lv].name, 18, top + 20, 14, 'rgba(255,255,255,.65)', 'left', 650);
-      S.goals.forEach((q, i) => { const v = Math.min(q.n, Sim.goalValue(S, q)), ok = v >= q.n, y = top + 44 + i * 25; txt(g, (ok ? '✓ ' : '') + goalText(q), 18, y, 18, ok ? '#9ff5b0' : '#fff', 'left', 780, 220); txt(g, fmt(v) + '/' + fmt(q.n), 318, y, 16, ok ? '#9ff5b0' : TH.acc, 'right', 750); });
+      S.goals.forEach((q, i) => { const v = Math.min(q.n, Sim.goalValue(S, q)), ok = v >= q.n, y = top + 44 + i * 25; goalIcon(g, q, 29, y, 11); txt(g, (ok ? '✓ ' : '') + goalText(q), 47, y, 17.5, ok ? '#9ff5b0' : '#fff', 'left', 780, 196); txt(g, fmt(v) + '/' + fmt(q.n), 318, y, 16, ok ? '#9ff5b0' : TH.acc, 'right', 750); });
       if (S.calm) txt(g, 'No red orbits', 18, top + 44 + S.goals.length * 24, 13.5, '#ff9a9a', 'left', 650);
     } else if (Game.mode === 'lesson') { if (live) btn(g, 'skip', 18, top + 10, 74, 42, 'Skip', () => Game.lessonEnd(), { size: 15 }); }
     else {
-      txt(g, fmt(S.score), 18, top + 32, 36, '#fff', 'left', 850, 210); txt(g, Game.mode === 'daily' ? (Game.practice ? 'Practice' : 'Daily Sky') : 'Epoch ' + S.epoch + (Save.d.best ? '  ·  best ' + fmt(Save.d.best) : ''), 18, top + 62, 14, 'rgba(255,255,255,.65)', 'left', 600);
+      txt(g, fmt(S.score), 18, top + 32, 36, '#fff', 'left', 850, 210); txt(g, Game.mode === 'daily' ? (Game.practice ? 'Practice' : 'Daily Sky') : 'Epoch ' + S.epoch + (Save.d.best ? '  ·  best ' + fmt(Math.max(Save.d.best, S.score)) : ''), 18, top + 62, 14, 'rgba(255,255,255,.65)', 'left', 600);
       if (Game.mode === 'endless') { const x = 298, y = top + 31, k = clamp(S.meter / S.meterMax, 0, 1); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.arc(x, y, 19, 0, TAU); g.stroke(); g.strokeStyle = '#a8f0ff'; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); g.save(); g.globalAlpha = 0.5 + 0.5 * k; drawBody(g, { k: 'c', t: 0 }, x + 3, y, 8, { T, dir: -0.6 }); g.restore(); }
     }
     if (Fx.banner) { const b = Fx.banner, k = backOut(b.l * 4); g.globalAlpha = clamp((1.5 - b.l) * 3, 0, 1); const y = V.cy - 191 - 12; g.save(); g.translate(195, Math.max(top + 84, y)); g.scale(k, k); g.lineWidth = 5; g.strokeStyle = 'rgba(5,5,20,.8)'; g.font = '850 23px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; const s = 'CHAIN ×' + b.n + '  ' + b.s; g.strokeText(s, 0, 0); g.fillStyle = TH.acc; g.fillText(s, 0, 0); g.restore(); g.globalAlpha = 1; }
@@ -969,21 +1026,28 @@ const Game = {
     g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(195, y, 47, 0, TAU); g.stroke();
     if (S.fuseMax && S.cur) { const k = clamp(S.fuse / S.fuseMax, 0, 1); g.strokeStyle = k < 0.3 ? '#ff6a5a' : TH.acc; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(195, y, 47, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); const a = -Math.PI / 2 + TAU * k; g.drawImage(Spr.glowOf(TH.acc), 195 + Math.cos(a) * 47 - 11, y + Math.sin(a) * 47 - 11, 22, 22); }
     if (S.cur) { g.globalAlpha = Game.aim ? 0.35 : 1; drawBody(g, S.cur, 195, y, Math.min(34, itemR(S.cur) * 1.5) * (S.cd > 0 ? 1 - S.cd / LAUNCH_CD * 0.5 : 1), { T, id: 2, dir: -Math.PI / 2 }); g.globalAlpha = 1; }
-    if (S.cur) txt(g, itemName(S.cur), 195, y + 62, 13.5, 'rgba(255,255,255,.75)', 'center', 650);
+    if (S.cur && !(UI.toast && live)) txt(g, itemName(S.cur), 195, y + 60, 13.5, 'rgba(255,255,255,.75)', 'center', 650);
     if (S.next) { btn(g, 'swap', 270, y - 38, 96, 76, '', () => { Sim.swap(S); }, { r: 22 }); drawBody(g, S.next, 303, y + 4, Math.min(20, itemR(S.next)), { T, id: 4, dir: -Math.PI / 2 }); txt(g, 'NEXT', 303, y - 24, 11, 'rgba(255,255,255,.7)', 'center', 750); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(335, y - 6); g.lineTo(351, y - 6); g.moveTo(346, y - 11); g.lineTo(351, y - 6); g.moveTo(351, y + 6); g.lineTo(335, y + 6); g.moveTo(340, y + 11); g.lineTo(335, y + 6); g.stroke(); txt(g, 'swap', 343, y + 24, 10.5, 'rgba(255,255,255,.55)'); }
     if (S.limit) { const n = S.limit - S.used; txt(g, n + ' left', 87, y + 52, 15, n < 4 ? '#ff9a8a' : '#fff', 'center', 750); }
     if (Game.les && live) Game.drawLesson(g);
-    if (UI.toast && live) { const room = H - UI.bot - (y + 72); const ty = room >= 74 ? y + 76 + Math.min(20, (room - 74) / 2) : top + 72; UI.drawToast(g, ty); }
+    const y0 = y + 50, room = H - UI.bot - y0;
+    if (UI.toast && live) UI.drawToast(g, y0 + clamp((room - 62) / 2, 0, 34));
+    else if (Game.mode !== 'lesson' && room >= 50) Game.ladder(g, y0 + 24 + clamp((room - 40) / 2, 6, 36));
+  },
+  // all sizes in order; reached ones are bright, the goal is ringed
+  ladder(g, y) {
+    const S = Game.S, goal = S.goals && S.goals.find(q => q.g === 'make'); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(28, y); g.lineTo(362, y); g.stroke();
+    for (let t = 1; t <= TOP; t++) { const x = 30 + (t - 1) * 33, r = 5.5 + t * 0.45; g.globalAlpha = t <= S.bestTier ? 1 : 0.38; drawBody(g, { k: 'b', t }, x, y, r, { T: UI.T, id: t }); g.globalAlpha = 1; if (goal && goal.t === t || !goal && t === S.bestTier + 1) { g.strokeStyle = TH.acc; g.lineWidth = 1.8; g.beginPath(); g.arc(x, y, r + 4, 0, TAU); g.stroke(); } }
   },
   drawLesson(g) {
     const L = Game.les, V = Game.V, T = UI.T, y = Math.max(UI.top + 78, V.cy - 228);
     if (L.st < 4) {
       for (let i = 0; i < 4; i++) { g.fillStyle = i <= L.st ? TH.acc : 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(171 + i * 16, UI.top + 31, 4.5, 0, TAU); g.fill(); }
-      txt(g, Game.LT[L.st], 195, y, 19, '#fff', 'center', 780, 355);
+      txt(g, L.msg || Game.LT[L.st], 195, y, 19, '#fff', 'center', 780, 355);
       const q = !Game.aim && Game.lessonTarget(); if (q) { const k = (T * 0.55) % 1, e = ease(clamp(k * 1.5, 0, 1)), p = pol(q.o, q.a), tx = 195 + p[0] * FS, ty = V.cy + p[1] * FS, x = lerp(195, tx, e), yy = lerp(V.trayY, ty, e) + 14; g.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k * 8); g.strokeStyle = '#fff'; g.lineWidth = 2; if (k > 0.68) { g.beginPath(); g.arc(tx, ty, 12 + (k - 0.68) * 60, 0, TAU); g.stroke(); } g.save(); g.translate(x, yy); g.rotate(-0.3); g.fillStyle = '#fff'; g.strokeStyle = '#2a2a4a'; g.lineWidth = 2; rr(g, -7, -8, 14, 36, 7); g.fill(); g.stroke(); rr(g, -11, 14, 28, 26, 10); g.fill(); g.stroke(); g.fillRect(-6, 10, 12, 12); g.restore(); g.globalAlpha = 1; }
     } else if (L.t > 1.6) { const py = UI.top + (UI.H - UI.top - UI.bot) / 2 - 165; g.globalAlpha = clamp((L.t - 1.6) * 3, 0, 1); dim(g, 0.5); panel(g, 25, py, 340, 330); txt(g, 'You have the feel of it', 195, py + 38, 22, '#fff', 'center', 800, 300);
       const row = (i, it, s) => { drawBody(g, it, 66, py + 92 + i * 56, 17, { T, id: i + 1, mood: i === 1 ? 2 : 1 }); wrap(g, s, 98, py + 83 + i * 56, 245, 14.5, 'rgba(255,255,255,.9)', 'left', 19); }; row(0, { k: 'b', t: 4 }, 'Each new Moon tugs equal and smaller bodies off nearby orbits.'); row(1, { k: 'b', t: 5 }, 'A full orbit turns red and sheds inward. Never feed the star.'); row(2, { k: 'b', t: 1 }, 'The ring around your body is its fuse. Launch before it burns out.');
-      btn(g, 'lessondone', 45, py + 250, 300, 60, 'Start', () => Game.lessonEnd(), { main: 1, size: 20 }); g.globalAlpha = 1; }
+      btn(g, 'lessondone', 45, py + 250, 300, 60, Game.after && Game.after.scr === 'title' ? 'Back to menu' : Game.after && Game.after.mode === 'level' ? 'To the puzzle' : 'Start', () => { if (L.t > 2.2) Game.lessonEnd(); }, { main: 1, size: 20 }); g.globalAlpha = 1; }
   },
 };
 
@@ -1072,15 +1136,15 @@ function layout() {
   const w = innerWidth || 390, h = innerHeight || 844, wide = w / h >= 0.7, S = wide ? Math.min(w / 390, h / 780) : Math.min(w / 390, h / 640), dpr = Math.min(2, window.devicePixelRatio || 1);
   const cs = getComputedStyle(safeEl); let st = parseFloat(cs.paddingTop) || 0, sb = parseFloat(cs.paddingBottom) || 0; const N = window.GAME_NATIVE && window.GAME_NATIVE.safe; if (N) { st = Math.max(st, N.top || 0); sb = Math.max(sb, N.bottom || 0); } if (View.fake) [st, sb] = View.fake;
   const H = Math.min(h / S, 900), key = [w, h, dpr, st, sb].join();
-  if (View.key === key) return; View.key = key;
+  if (View.key === key) return; View.key = key; View.turn = w / h > 1.3 && h < 500 && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window); if (View.turn && Game.S && UI.scr === 'play') Game.pause();
   Object.assign(View, { S, w, h, dpr, ox: (w - 390 * S) / 2, oy: (h - H * S) / 2 }); View.side = View.ox / S;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
   UI.H = H; UI.top = Math.max(6, (st - View.oy) / S); UI.bot = Math.max(6, (sb - View.oy) / S);
-  const av = H - UI.top - UI.bot, sp = Math.max(0, av - 606); Game.V.cy = UI.top + 88 + 191 + sp * 0.3; Game.V.trayY = Game.V.cy + 191 + 56 + sp * 0.16;
+  const av = H - UI.top - UI.bot, sp = Math.max(0, av - 606); const low = av < 700 ? 6 : 0; Game.V.cy = UI.top + 88 - low + 191 + sp * 0.3; Game.V.trayY = Game.V.cy + 191 + 56 - low + sp * (low ? 0 : 0.16);
   Spr.build(Math.min(3, S * dpr * 1.3)); Bg.build(w, h);
 }
 const toL = (x, y) => [(x - View.ox) / View.S, (y - View.oy) / View.S];
-const hit = (x, y) => { for (let i = UI.btns.length - 1; i >= 0; i--) { const b = UI.btns[i]; if (x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) return b; } return null; };
+const hit = (x, y) => { if (UI.locked()) return null; for (let i = UI.btns.length - 1; i >= 0; i--) { const b = UI.btns[i]; if (x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) return b; } return null; };
 const In = { id: null, touch: false, t0: 0, x: 0, y: 0, on: false, swipe: null,
   off() { return In.touch ? 52 * clamp((performance.now() - In.t0 - 110) / 200, 0, 1) : 0; },
   aim() { if (UI.scr === 'play' && Game.S && !Game.S.end && !(Game.les && Game.les.st >= 4)) Game.aimAt(In.x, In.y - In.off()); },
@@ -1104,7 +1168,7 @@ window.addEventListener('mousemove', e => { if (In.id !== null) return; In.touch
 window.addEventListener('mouseup', e => { if (e.button || In.id !== null) return; Snd.unlock(); In.end(e.clientX, e.clientY); });
 document.addEventListener('click', () => Snd.unlock());
 cv.addEventListener('contextmenu', e => e.preventDefault());
-const press = id => { const b = UI.btns.find(q => q.id === id && !q.off); if (b) { Snd.click(); b.fn(); return true; } return false; };
+const press = id => { if (UI.locked()) return false; const b = UI.btns.find(q => q.id === id && !q.off); if (b) { Snd.click(); b.fn(); return true; } return false; };
 window.addEventListener('keydown', e => {
   const k = e.key; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter'].includes(k)) e.preventDefault(); Snd.unlock();
   if (UI.scr === 'play' && Game.S && !Game.S.end && !(Game.les && Game.les.st >= 4)) {
@@ -1115,7 +1179,7 @@ window.addEventListener('keydown', e => {
     else if (l === 'x' || l === 's') Sim.swap(S); else if (k === 'Escape' || l === 'p') Game.pause(); return;
   }
   if (e.repeat) return;
-  if (k === ' ' || k === 'Enter') { for (const id of ['play', 'resume', 'nextlv', 'share', 'restart', 'lessondone']) if (press(id)) return; }
+  if (k === ' ' || k === 'Enter') { for (const id of ['play', 'resume', 'nextlv', 'share', 'restart', 'lessondone', 'lessonfirst', 'dstart']) if (press(id)) return; }
   if (k === 'Escape') { if (UI.scr === 'pause') press('resume'); else press('back') || press('home'); }
   if (UI.scr === 'map' && k === 'ArrowLeft') press('prev'); if (UI.scr === 'map' && k === 'ArrowRight') press('next');
 });
@@ -1125,6 +1189,7 @@ window.addEventListener('pagehide', away); window.addEventListener('blur', away)
 function render() {
   const g = G2, d = View.dpr; g.setTransform(d, 0, 0, d, 0, 0); Bg.draw(g, UI.T); UI.btns = [];
   g.setTransform(d * View.S, 0, 0, d * View.S, View.ox * d, View.oy * d);
+  if (View.turn) { const cx = 195, cy = UI.H / 2, a = Math.PI / 2 * (0.5 - 0.5 * Math.cos(Math.min(1, UI.T * 0.7 % 1.6) * Math.PI)); g.save(); g.translate(cx, cy - 90); g.rotate(-Math.PI / 2 + a); rr(g, -55, -95, 110, 190, 20); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.fillStyle = TH.star[1]; g.beginPath(); g.arc(0, 0, 40, 0, TAU); g.fill(); drawFace(g, 7, 38, UI.T, 5, 0); g.restore(); txt(g, 'Turn your phone upright', cx, cy + 90, 46, '#fff', 'center', 800); txt(g, 'The sky needs the height. Your game is paused.', cx, cy + 145, 28, 'rgba(255,255,255,.7)'); return; }
   if (View.side > 20) { rr(g, 0, 4, 390, UI.H - 8, 34); g.fillStyle = 'rgba(255,255,255,.025)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 1.5; g.stroke(); }
   if (View.side > 190) {
     const x = 390 + 34; txt(g, 'KEYS', x, 250, 13, TH.acc, 'left', 800); [['Mouse', 'aim, click to launch'], ['← →', 'pick an orbit'], ['↑ ↓', 'move along the orbit'], ['Space', 'launch'], ['X', 'swap with next'], ['P', 'pause']].forEach((r, i) => { txt(g, r[0], x, 280 + i * 27, 14, '#fff', 'left', 750); txt(g, r[1], x + 60, 280 + i * 27, 13.5, 'rgba(255,255,255,.6)', 'left', 500, View.side - 104); });
@@ -1137,7 +1202,7 @@ let last = 0;
 function frame(t) { requestAnimationFrame(frame); const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; layout(); UI.T += dt; if (In.on && In.touch) In.aim(); Game.update(dt); Snd.tick(); render(); }
 layout(); requestAnimationFrame(frame);
 if (DEMO) { Save.d.seen = { c: 1, h: 1, t: 1, w: 1, red: 1 }; setTimeout(() => { Game.seed = Game.seed === null ? 11 : Game.seed; Game.start('endless'); for (const [o, a, t] of [[2, 0, 7], [2, 2, 5], [1, 1, 6], [1, 3, 4], [0, 4, 3], [2, 4, 8]]) Sim.add(Game.S, o, a, Sim.item(t), true); }, 2500); }
-window.GAME_DEBUG = { Game, Sim, Bot, UI, Save, Snd, Fx, View, In, LEVELS, PARS, STEP, RAD, FS, dayKey,
+window.GAME_DEBUG = { Game, Sim, Bot, UI, Save, Snd, Fx, View, In, LEVELS, PARS, STEP, RAD, VR, FS, dayKey,
   // screen position (CSS px) of a button or of a place on an orbit
   btn(id) { const b = UI.btns.find(q => q.id === id); return b && { x: View.ox + (b.x + b.w / 2) * View.S, y: View.oy + (b.y + b.h / 2) * View.S }; },
   at(o, a) { return { x: View.ox + (195 + Math.cos(a) * RAD[o] * FS) * View.S, y: View.oy + (Game.V.cy + Math.sin(a) * RAD[o] * FS) * View.S }; },

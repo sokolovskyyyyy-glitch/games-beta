@@ -1,6 +1,6 @@
 // Игра без сети. Версия — хеш содержимого, её ставит web/build.py: новая сборка = новый кэш.
 const PREFIX = 'game-deadpixel-' + new URL(self.registration.scope).pathname + '-';
-const CACHE = PREFIX + 'bd81eef00001';
+const CACHE = PREFIX + '407b7bf972f9';
 const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

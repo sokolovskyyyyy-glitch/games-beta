@@ -381,6 +381,8 @@ const REPLACE_HP = 2, OVERTIME = 12, STUN = 2;
 function isOpen(L, q, keys) { const t = L.t[q]; return t !== WALL && (t !== DOOR_R || (keys & 1) !== 0) && (t !== DOOR_B || (keys & 2) !== 0); }
 function stage(s) { return (s.mask & 1) + (s.mask >> 1 & 1) + (s.mask >> 2 & 1); }
 function stopAt(s, q) { const L = s.L; if (L.boss) { const i = stage(s); return L.stops[i] === q ? i : -1; } return L.stops.indexOf(q); }
+// tenants keep off the customers; in the finale also off the places where the landlord will run to. s.st0 is his stage when the turn began
+function held(s, q) { const i = s.L.stops.indexOf(q); return s.L.boss ? i >= s.st0 ? i : -1 : i; }
 function monAt(s, q) { const M = s.m; for (let i = 0; i < M.length; i++) if (M[i].p === q) return M[i]; return null; }
 const isWon = s => s.mask === (1 << s.L.stops.length) - 1;
 
@@ -388,7 +390,7 @@ function newState(L, g) {
   g = g || {};
   const hp = Math.max(1, L.hp + (g.hp || 0)), time = Math.max(6, L.limit + (g.time || 0));
   const s = { L, g, p: L.start, f: 0, keys: g.keys ? 3 : 0, mask: 0, coins: (1 << L.coins.length) - 1, turn: 0, time, time0: time, hp, hp0: hp, got: 0, hits: 0, broke: 0, late: 0,
-    m: L.mons.map(m => ({ k: m.k, p: m.p, d: m.d || 0, c: m.c || 0, st: 0, a: 0, sp: m.sp || null, bo: 0 })), tr: [L.start, L.start, L.start], inv: 0, frz: 0, dec: -1, decT: 0, umb: g.umb || 0, zen: g.zen || 0, last: 4, mark: null, bt: 0, del: -1, ev: null };
+    m: L.mons.map(m => ({ k: m.k, p: m.p, d: m.d || 0, c: m.c || 0, st: 0, a: 0, sp: m.sp || null, bo: 0 })), tr: [L.start, L.start, L.start], inv: 0, frz: 0, dec: -1, decT: 0, umb: g.umb || 0, zen: g.zen || 0, last: 4, mark: null, st0: 0, bt: 0, del: -1, ev: null };
   return s;
 }
 function clone(s) { const c = Object.assign({}, s); c.m = s.m.map(m => ({ k: m.k, p: m.p, d: m.d, c: m.c, st: m.st, a: m.a, sp: m.sp, bo: 0 })); c.tr = s.tr.slice(); c.ev = null; c.vis = null; return c; }
@@ -431,7 +433,7 @@ function pMove(s, a) {
 // ---- tenants ----
 // tk: somebody has already bumped into the courier this turn, so his cell is taken for the others, as if the first one stood there
 const his = (s, q) => q === s.p && !s.tk;
-const okM = (s, q, m) => { if (q < 0 || s.tk && q === s.p || !isOpen(s.L, q, s.keys) || stopAt(s, q) >= 0) return false; const M = s.m; for (let i = 0; i < M.length; i++) if (M[i] !== m && M[i].p === q && !M[i].bo) return false; return true; }; // bo: has just bumped into the courier and stepped back; nobody could foresee that
+const okM = (s, q, m) => { if (q < 0 || s.tk && q === s.p || !isOpen(s.L, q, s.keys) || held(s, q) >= 0) return false; const M = s.m; for (let i = 0; i < M.length; i++) if (M[i] !== m && M[i].p === q && !M[i].bo) return false; return true; }; // bo: has just bumped into the courier and stepped back; nobody could foresee that
 function go(s, m, q) {
   if (q < 0) return false;
   if (his(s, q)) { if (s.vis) s.vis.push(q); hurt(s, m.k); m.st = STUN; m.bo = 1; s.tk = 1; if (s.ev) s.ev.push({ k: 'lunge', m, p: q }); return false; }
@@ -445,13 +447,13 @@ function greedy(s, m, t) {
 const _d = new Int8Array(NC), _q = new Int8Array(NC);
 function bfs(s, m, t) { // one step along the shortest way to t
   if (m.p === t || t < 0) return false; _d.fill(-1); let h = 0, n = 0; _q[n++] = t; _d[t] = 0;
-  while (h < n && _d[m.p] < 0) { const c = _q[h++]; for (let d = 0; d < 4; d++) { const q = NX[d * NC + c]; if (q < 0 || _d[q] >= 0 || !isOpen(s.L, q, s.keys) || stopAt(s, q) >= 0) continue; _d[q] = _d[c] + 1; _q[n++] = q; } }
+  while (h < n && _d[m.p] < 0) { const c = _q[h++]; for (let d = 0; d < 4; d++) { const q = NX[d * NC + c]; if (q < 0 || _d[q] >= 0 || !isOpen(s.L, q, s.keys) || held(s, q) >= 0) continue; _d[q] = _d[c] + 1; _q[n++] = q; } }
   if (_d[m.p] < 0) return false; let best = -1, bd = 99;
   for (let d = 0; d < 4; d++) { const q = nx(m.p, d); if (q >= 0 && _d[q] >= 0 && _d[q] < bd && (his(s, q) || okM(s, q, m))) { bd = _d[q]; best = d; } }
   if (best < 0 || bd > _d[m.p]) return false; m.d = best; return go(s, m, nx(m.p, best));
 }
 function sight(s, a, b) { // direction from a to b if they share a clear row or column
-  for (let d = 0; d < 4; d++) { let q = a; for (;;) { q = nx(q, d); if (q < 0 || !isOpen(s.L, q, s.keys) || stopAt(s, q) >= 0) break; if (q === b) return d; } } return -1;
+  for (let d = 0; d < 4; d++) { let q = a; for (;;) { q = nx(q, d); if (q < 0 || !isOpen(s.L, q, s.keys) || held(s, q) >= 0) break; if (q === b) return d; } } return -1;
 }
 const MOVE = {
   skel(s, m) { let q = nx(m.p, m.d); if (!his(s, q) && !okM(s, q, m)) { m.d = m.d + 2 & 3; q = nx(m.p, m.d); } go(s, m, q); },
@@ -469,7 +471,7 @@ const MOVE = {
     if (t < 0) return; const d = sight(s, m.p, t); if (d >= 0) { m.a = 1; m.d = d; if (s.ev) s.ev.push({ k: 'roar', p: m.p }); }
   },
   ghost(s, m) {
-    let x = m.p % GW, y = m.p / GW | 0; for (let i = 0; i < 3; i++) { x = (x + DX[m.d] + GW) % GW; y = (y + DY[m.d] + GH) % GH; if (stopAt(s, y * GW + x) < 0) break; }
+    let x = m.p % GW, y = m.p / GW | 0; for (let i = 0; i < 3; i++) { x = (x + DX[m.d] + GW) % GW; y = (y + DY[m.d] + GH) % GH; if (held(s, y * GW + x) < 0) break; }
     const q = y * GW + x; if (q === s.p) { if (!s.tk) go(s, m, q); return; } const o = monAt(s, q); if (!o || o === m) { m.p = q; if (s.vis) s.vis.push(q); }
   },
   mummy(s, m, t) { if (!m.a) { if (t >= 0 && dist(m.p, t) <= 2) { m.a = 1; if (s.ev) s.ev.push({ k: 'wake', p: m.p }); } return; } bfs(s, m, s.decT > 0 ? s.dec : t < 0 ? -1 : s.tr[0]); },
@@ -483,7 +485,7 @@ const MOVE = {
   beetle(s, m) { for (let i = 0; i < 4; i++) { const q = nx(m.p, m.d); if (q >= 0 && (his(s, q) || okM(s, q, m))) { go(s, m, q); return; } m.d = m.d + 1 & 3; } },
   turret(s, m) {
     m.c = (m.c + 1) % 4; if (m.c) return; let q = m.p, e = q;
-    for (;;) { q = nx(q, m.d); if (q < 0 || !isOpen(s.L, q, s.keys) || stopAt(s, q) >= 0) break; e = q; if (s.vis) s.vis.push(q); if (q === s.p) { hurt(s, 'turret'); break; } }
+    for (;;) { q = nx(q, m.d); if (q < 0 || !isOpen(s.L, q, s.keys) || held(s, q) >= 0) break; e = q; if (s.vis) s.vis.push(q); if (q === s.p) { hurt(s, 'turret'); break; } }
     if (s.ev) s.ev.push({ k: 'fire', p: m.p, d: m.d, e });
   },
   rat(s, m) {
@@ -534,19 +536,23 @@ function world(s, wait) {
 }
 // a: 0..3 step, 4 wait. Returns false when nothing happened (no turn spent)
 function step(s, a) {
-  s.inv = 0; s.last = a; s.del = -1; s.k0 = s.keys;
+  s.inv = 0; s.last = a; s.del = -1; s.k0 = s.keys; s.st0 = stage(s); let come = null;
   if (a < 4) {
     const f = s.f; s.f = a; const r = pMove(s, a); if (!r) { s.f = f; return false; }
     if (r === 2) {
       if (isWon(s)) return true;
-      if (s.L.boss) { s.mark = null; s.bt = 0; const n = s.L.minions[stage(s) - 1]; if (n) { let q = n.p; if (q === s.p || monAt(s, q) || stopAt(s, q) >= 0) q = n.alt; if (q !== s.p && !monAt(s, q) && stopAt(s, q) < 0) s.m.push({ k: n.k, p: q, d: n.d, c: 0, st: 1, a: 0, sp: null, bo: 0 }); } if (s.ev) s.ev.push({ k: 'sign', i: s.del }); }
+      if (s.L.boss) { s.mark = null; s.bt = 0; come = s.L.minions[stage(s) - 1]; if (s.ev) s.ev.push({ k: 'sign', i: s.del }); }
     }
   }
-  world(s, a === 4); return true;
+  world(s, a === 4);
+  if (come) { // a helper of the landlord joins when everybody has moved, so he cannot get in the way of a marked step
+    const bad = q => q === s.p || monAt(s, q) || s.L.stops.indexOf(q) >= stage(s); let q = come.p; if (bad(q)) q = come.alt; if (!bad(q)) s.m.push({ k: come.k, p: q, d: come.d, c: 0, st: 0, a: 0, sp: null, bo: 0 });
+  }
+  return true;
 }
 // active gear. Returns false when it cannot be used now
 function useAct(s, id, dir) {
-  s.inv = 0; s.k0 = s.keys;
+  s.inv = 0; s.k0 = s.keys; s.st0 = stage(s);
   if (id === 'whistle') { s.frz = Math.max(s.frz, 4); return true; }
   if (id === 'tape') { if (s.hp >= s.hp0) return false; s.hp++; return true; }
   if (id === 'card') { s.time += 8; return true; }
@@ -563,7 +569,7 @@ function useAct(s, id, dir) {
 function dangers(s) {
   const c = clone(s); c.p = NOBODY; c.tk = 0; c.umb = 0; c.vis = []; const t = s.turn + 1;
   if (!(s.frz > 0 || s.g.head && t <= s.g.head)) {
-    c.k0 = c.keys; const o = c.m.map(rank); for (let ph = 0; ph < 2; ph++) c.m.forEach((m, i) => { if (o[i] === ph && !m.st) MOVE[m.k](c, m, NOBODY); });
+    c.k0 = c.keys; c.st0 = stage(c); const o = c.m.map(rank); for (let ph = 0; ph < 2; ph++) c.m.forEach((m, i) => { if (o[i] === ph && !m.st) MOVE[m.k](c, m, NOBODY); });
     if (s.L.boss && s.mark && s.mark.t === 1) c.vis.push(...s.mark.c);
   }
   if (!s.g.insole) for (let p = 0; p < NC; p++) if (s.L.t[p] === SPIKE && (t + s.L.ph[p]) % 4 === 0) c.vis.push(p);
@@ -738,7 +744,7 @@ const Run = {
   },
   pockets(r) { return 1 + ((BAGS[r.bag] || {}).pockets || 0) + ((HEROES[r.hero] || {}).pockets || 0); },
   give(r, id) {
-    if (GEAR[id].act) { const n = Run.pockets(r); if (n < 1) return false; if (r.pocket.length >= n) r.pocket.shift(); r.pocket.push(id); } else r.gear[id] = (r.gear[id] || 0) + 1; return true;
+    if (GEAR[id].act) { const n = Run.pockets(r); if (n < 1) return false; if (r.pocket.length >= n) (r.gone = r.gone || []).push(r.pocket.shift()); r.pocket.push(id); } else r.gear[id] = (r.gear[id] || 0) + 1; return true;
   },
   has(r, id) { return GEAR[id].act ? r.pocket.includes(id) : (r.gear[id] || 0) >= GEAR[id].max; },
   stats(r) {
@@ -760,15 +766,16 @@ const Run = {
     if (onTime && whole) { add('DELIVERY', Math.round((4 + (L.d >> 1) + (L.stops.length - 1) * 2 + (L.boss ? 10 : 0)) * m)); add('SPEED', Math.round(clamp(s.time / s.time0 * 1.6, 0, 1) * 4 * m)); } else add('SYMPATHY', 1);
     if (clean && onTime) { add('FLAWLESS', 2 + (r.gear.stamp ? 3 : 0)); r.perfect++; r.streak++; if (r.streak % 5 === 0 && r.stars < MAX_STARS) { r.stars++; out.star = 1; } } else r.streak = 0;
     add('COINS FOUND', s.got); if (r.gear.jar) add('TIP JAR', Math.floor(r.coins / 10));
-    r.coins += out.total; r.tips += out.total; r.turns += s.turn; r.log.push(clean && onTime ? 3 : onTime && whole ? 2 : whole ? 1 : 0); r.floor++; if (r.floor >= FLOORS) r.over = 2; r.reroll = 0; r.bought = [];
+    r.coins += out.total; r.tips += out.total; r.turns += s.turn; r.log.push(clean && onTime ? 3 : onTime && whole ? 2 : whole ? 1 : 0); r.floor++; if (r.floor >= FLOORS) r.over = 2; r.reroll = 0; r.bought = []; r.gone = []; r.shelf = null;
     return out;
   },
   shopHere(r) { return !r.over && r.floor > 0 && r.floor % 2 === 0; },
   price(r, id) { const p = id === 'star' ? 18 + (r.floor >> 2) * 3 : GEAR[id].p + (r.floor >> 2) * 2; return Math.max(1, Math.round(p * (r.gear.loyal ? 0.75 : 1))); },
-  offers(r) {
+  offers(r) { // the shelf stays as it is until RESTOCK; what was thrown out of the pocket does not come back to this shop
+    const key = r.floor + ':' + r.reroll, old = r.shelf; if (old && old.k === key && Array.isArray(old.ids) && old.ids.every(id => GEAR[id])) return old.ids;
     const R = RNG(mix(r.seed, r.floor, r.reroll, 99)), d = r.floor >> 2, no = p => Run.pockets(r) < 1 && GEAR[p].act;
     const useless = { cleats: d > 1 && d !== 3 || HEROES[r.hero].cleats, lantern: d > 2, pass: d < 2, insoles: d < 2, master: d > 1 && d < 4 && false };
-    const k = R.shuffle(Object.keys(GEAR)).filter(id => (!Run.has(r, id) || r.bought.includes(id)) && !no(id) && !useless[id]); return k.slice(0, 3);
+    const k = R.shuffle(Object.keys(GEAR)).filter(id => (!Run.has(r, id) || r.bought.includes(id)) && !(r.gone || []).includes(id) && !no(id) && !useless[id]); r.shelf = { k: key, ids: k.slice(0, 3) }; return r.shelf.ids;
   },
   rerollPrice(r) { return 2 + r.reroll * 2; },
   score(r) { return r.tips + r.floor * 10 + r.perfect * 5 + Math.min(r.stars, r.floor) * 20 + (r.over === 2 ? 60 : 0) + r.grade * 40; },
@@ -838,9 +845,10 @@ function along(path, t) { // path of cells, -1 = jump
   const seg = []; for (let i = 1; i < path.length; i++) { if (path[i] === -1) continue; seg.push([path[i - 1] === -1 ? -1 : path[i - 1], path[i]]); }
   if (!seg.length) return [path[0] % GW * TS, (path[0] / GW | 0) * TS, 0]; const f = t * seg.length, i = Math.min(seg.length - 1, Math.floor(f)), k = clamp(f - i, 0, 1), [a, b] = seg[i], xy = p => [p % GW * TS, (p / GW | 0) * TS]; const B = xy(b); if (a === -1) return [B[0], B[1], 0]; const A = xy(a); return [lerp(A[0], B[0], k), lerp(A[1], B[1], k), Math.sin(k * Math.PI)];
 }
-function ahead(P) {
-  const s = P.s, L = s.L, p = s.p - GW; if (p < 0) return false; const t = L.t[p];
-  return !!monAt(s, p) || P.view.some(v => v.a === p) || stopAt(s, p) >= 0 || L.coins.some((c, i) => c === p && s.coins >> i & 1) || L.keys.some((c, i) => c === p && !(s.keys >> i & 1)) || s.decT > 0 && s.dec === p || t === PORT_A || t === PORT_B || t === SPIKE || t === DOOR_R || t === DOOR_B || P.dang.includes(p) || P.warn.includes(p) || !!s.mark && s.mark.c.includes(p);
+const ahead = P => busyCell(P, P.s.p - GW);
+function busyCell(P, p) { // is there anything to see in this cell?
+  const s = P.s, L = s.L; if (p < 0) return false; const t = L.t[p];
+  return !!monAt(s, p) || p === s.p || P.view.some(v => v.a === p) || stopAt(s, p) >= 0 || L.coins.some((c, i) => c === p && s.coins >> i & 1) || L.keys.some((c, i) => c === p && !(s.keys >> i & 1)) || s.decT > 0 && s.dec === p || t === PORT_A || t === PORT_B || t === SPIKE || t === DOOR_R || t === DOOR_B || P.dang.includes(p) || P.warn.includes(p) || !!s.mark && s.mark.c.includes(p);
 }
 function drawBoard(P, bx, by, time) {
   const s = P.s, L = s.L, T = THEME[L.d], k = P.anim ? clamp(P.anim.t / P.anim.d, 0, 1) : 1; cx.drawImage(buildBoard(L, s.keys, P.id), bx - 4, by - 10);
@@ -857,11 +865,11 @@ function drawBoard(P, bx, by, time) {
   if (!P.anim && !P.done) for (const p of P.dang) { const x = X(p), y = Y(p), c = blink ? '#ff5058' : '#c02838', q = blink ? 0 : 1; cx.globalAlpha = 0.22; R8(cx, '#ff2030', x + 1, y + 1, 14, 14); cx.globalAlpha = 1; for (const [a, b, u, v] of [[q, q, 1, 1], [15 - q, q, -1, 1], [q, 15 - q, 1, -1], [15 - q, 15 - q, -1, -1]]) { R8(cx, c, u > 0 ? x + a : x + a - 3, y + b, 4, 1); R8(cx, c, x + a, v > 0 ? y + b : y + b - 3, 1, 4); } }
   // orange corners: stepping there means a dent, because of who stands there or will pounce
   if (!P.anim && !P.done) for (const p of P.warn) { const x = X(p), y = Y(p), q = blink ? 0 : 1; cx.globalAlpha = 0.2; R8(cx, '#f8a030', x + 1, y + 1, 14, 14); cx.globalAlpha = 1; for (const [a, b] of [[q, q], [12 - q, q], [q, 15 - q], [12 - q, 15 - q]]) R8(cx, '#f8a030', x + a, y + b, 4, 1); for (const [a, b] of [[q, q], [15 - q, q], [q, 12 - q], [15 - q, 12 - q]]) R8(cx, '#f8a030', x + a, y + b, 1, 4); }
-  if (s.mark && s.mark.t === 2) for (const p of s.mark.c) { cx.globalAlpha = 0.28 + blink * 0.1; R8(cx, '#f8a030', X(p) + 1, Y(p) + 1, 14, 14); cx.globalAlpha = 1; text('2', X(p) + 8, Y(p) + 5, '#f8d048', 1); }
+  if (s.mark && s.mark.t === 2) for (const p of s.mark.c) { cx.globalAlpha = 0.2 + blink * 0.06; R8(cx, '#f6f0dc', X(p) + 1, Y(p) + 1, 14, 14); cx.globalAlpha = 1; text('2', X(p) + 8, Y(p) + 5, '#ffffff', 1, 1, '#120c18'); /* safe for one more turn: neither red nor orange */ }
   L.stops.forEach((p, i) => { if (s.mask >> i & 1 || L.boss && i !== stage(s)) return; const g = blink ? '#7cd048' : '#4a9a48'; R8(cx, '#2e8048', X(p) + 1, Y(p) + 8, 14, 8); R8(cx, g, X(p) + 1, Y(p) + 15, 14, 1); R8(cx, g, X(p), Y(p) + 9, 1, 6); R8(cx, g, X(p) + 15, Y(p) + 9, 1, 6); }); // welcome mat
   // people, back to front
   const items = []; const st = L.boss ? stage(s) : -1;
-  L.stops.forEach((p, i) => { if (L.boss && (i !== st || P.done)) { if (!(P.done && i === 2)) return; } items.push({ y: Y(p), f: () => { const o = P.orders[i], done = s.mask >> i & 1, b = Math.floor(time * 2 + i) % 2; spr(o[2], X(p), Y(p) - (done ? Math.abs(Math.sin(time * 7 + i)) * 3 : 0), { sy: b ? 1 : 0.94, sx: b ? 1 : 1.04 }); if (!done) { const by2 = Y(p) - 9 + Math.round(Math.sin(time * 5) * 1.5); R8(cx, '#120c18', X(p) + 4, by2 - 3, 8, 9); R8(cx, '#f8d048', X(p) + 5, by2 - 2, 6, 7); R8(cx, '#f8d048', X(p) + 7, by2 + 5, 2, 1); R8(cx, '#120c18', X(p) + 7, by2 - 1, 2, 3); R8(cx, '#120c18', X(p) + 7, by2 + 3, 2, 1); } } }); });
+  L.stops.forEach((p, i) => { if (L.boss && (i !== st || P.done)) { if (!(P.done && i === 2)) return; } items.push({ y: Y(p), f: () => { const o = P.orders[i], done = s.mask >> i & 1, b = Math.floor(time * 2 + i) % 2; spr(o[2], X(p), Y(p) - (done ? Math.abs(Math.sin(time * 7 + i)) * 3 : 0), { sy: b ? 1 : 0.94, sx: b ? 1 : 1.04 }); if (!done) { /* the sign goes down into his own cell when the one above is in use */ const dn = busyCell(P, p - GW), by2 = dn ? Y(p) + 10 : Y(p) - 9 + Math.round(Math.sin(time * 5) * 1.5), bx2 = X(p) + (dn ? 5 : 0); R8(cx, '#120c18', bx2 + 4, by2 - 3, 8, 9); R8(cx, '#f8d048', bx2 + 5, by2 - 2, 6, 7); R8(cx, '#120c18', bx2 + 7, by2 - 1, 2, 3); R8(cx, '#120c18', bx2 + 7, by2 + 3, 2, 1); if (!dn) R8(cx, '#f8d048', bx2 + 7, by2 + 5, 2, 1); } } }); });
   s.m.forEach((m, i) => { const v = P.view[i] || { a: m.p, b: m.p }; items.push({ y: Y(m.p) + 0.1, f: () => {
     let x, y, hop = 0; const wrap2 = m.k === 'ghost' && dist(v.a, v.b) > 3; if (v.a !== v.b && k < 1 && !wrap2 && m.k !== 'wiz') { const e = clamp((k - 0.25) / 0.75, 0, 1); x = lerp(X(v.a), X(v.b), e); y = lerp(Y(v.a), Y(v.b), e); hop = Math.sin(e * Math.PI) * (m.k === 'slime' ? 7 : m.k === 'beetle' || m.k === 'ghost' || m.k === 'yeti' ? 0 : 3); } else { const late = (wrap2 || m.k === 'wiz') && k < 0.4; x = X(late ? v.a : v.b); y = Y(late ? v.a : v.b); }
     if (v.lunge && k < 1) { const e = Math.sin(clamp((k - 0.2) / 0.8, 0, 1) * Math.PI) * 6; x += Math.sign(v.lunge % GW - m.p % GW) * e; y += Math.sign((v.lunge / GW | 0) - (m.p / GW | 0)) * e; }
@@ -936,9 +944,9 @@ let scene = 'title', prevScene = 'title', run = null, P = null, paused = false, 
 const say = (t, d) => { toast = t; toastT = d || 2; };
 // one question for everything that cannot be undone; the answer counts only after 0.45 s, so a double tap decides nothing
 const ASK_WAIT = 0.45; function askFor(t, d, yes, no, fn) { ask = { t, d, yes, no, fn, at: time }; Snd.fx('click'); }
-const onlyTry = r => r.daily && !(save.daily && save.daily.k === r.daily);
-const dropText = r => onlyTry(r) ? 'THIS IS TODAY\'S ONLY TRY. IT WILL END ON FLOOR ' + (r.floor + 1) + ' WITH ' + Run.score(r) + ' POINTS.' : 'IT WILL END ON FLOOR ' + (r.floor + 1) + '. YOUR TIPS ARE KEPT.';
-function askDrop(r, fn) { askFor(r.daily ? 'DROP THE DAILY?' : 'DROP THE SHIFT?', dropText(r), 'YES, DROP IT', 'NO, KEEP IT', fn); }
+const counts = r => r.daily && !(save.daily && save.daily.k === r.daily), stale = r => r.daily && r.daily !== dayKey(), onlyTry = r => counts(r) && !stale(r); // stale: a daily that was left open after midnight
+const dropText = r => stale(r) && counts(r) ? 'IT IS FROM ' + dayText(r.daily) + '. IT WILL BE SAVED WITH ' + Run.score(r) + ' POINTS. TODAY\'S TRY IS NOT TOUCHED.' : onlyTry(r) ? 'THIS IS TODAY\'S ONLY TRY. IT WILL END ON FLOOR ' + (r.floor + 1) + ' WITH ' + Run.score(r) + ' POINTS.' : 'IT WILL END ON FLOOR ' + (r.floor + 1) + '. YOUR TIPS ARE KEPT.';
+function askDrop(r, fn) { askFor(stale(r) ? 'CLOSE THE OLD DAILY?' : r.daily ? 'DROP THE DAILY?' : 'DROP THE SHIFT?', dropText(r), stale(r) ? 'YES, CLOSE IT' : 'YES, DROP IT', 'NO, KEEP IT', fn); }
 function drawAsk() {
   cx.globalAlpha = 0.75; R8(cx, '#08060e', 0, 0, W, H); cx.globalAlpha = 1; buttons = []; if (audit) audit.length = 0; const n = wrap(ask.d, 106).length, h = 74 + n * 9; let y = Math.round((H - h) / 2);
   panel(ox + 5, y, 120, h, '#2a2038', '#f8a848'); text(ask.t, ox + 65, y + 7, '#f8d048', 1, 1); para(ask.d, ox + 12, y + 20, 106, '#f6f0dc', 1, 9); y += 24 + n * 9; const q = ask, off = time - q.at < ASK_WAIT;
@@ -972,7 +980,7 @@ function midway(L) {
 let fid = 0;
 function beginFloor() {
   const L = prepare(run, 4000); const s = newState(L, Run.stats(run)), old = midway(L); if (old) { Object.assign(s, old.s); s.m = old.s.m.map(m => Object.assign({}, m)); s.tr = old.s.tr.slice(); } s.sd = statics(L, s.g); s.ev = [];
-  P = { s, id: mix(run.seed, run.floor, ++fid), orders: ordersNow(), hero: run.hero, view: [], pv: {}, anim: null, dang: [], seen: new Uint8Array(NC), light: run.gear.lantern ? 4 : 2, used: {}, msg: null, msgT: 0, done: 0, queue: null, hurtT: 0, bumpT: 0, warn: [], low: 0, msgP: 0, near: 0, beams: [], slam: null, breaks: 0, lates: 0, lost: 0, moved: 0 };
+  P = { s, id: mix(run.seed, run.floor, ++fid), orders: ordersNow(), hero: run.hero, view: [], pv: {}, anim: null, dang: [], seen: new Uint8Array(NC), light: run.gear.lantern ? 4 : 2, used: {}, msg: null, msgT: 0, done: 0, queue: null, hurtT: 0, bumpT: 0, warn: [], low: 0, msgP: 0, next: null, near: 0, beams: [], slam: null, breaks: 0, lates: 0, lost: 0, moved: 0 };
   if (old) { P.used = Object.assign({}, old.used); P.moved = old.moved; P.seen.set(old.seen); if (isWon(s)) P.done = 0.001; }
   marks(); look(); fxClear(); s.m.forEach(m => { if (P0seen[m.k] || run.lesson) save.seen[m.k] = 1; }); P0seen = {}; billPage = 0; if (L.boss) save.seen.lord = 1; setScene('play'); Snd.play(L.boss ? 'boss' : 'd' + L.d);
 }
@@ -1004,14 +1012,15 @@ function turn(f, a, still) {
   if (s.time <= 5 && !still && !isWon(s)) Snd.fx('tick'); if (isWon(s)) { P.done = 0.001; P.queue = null; } keepFloor(); return true;
 }
 const QUIPS = { skel: ['EXCUSE ME!', 'RATTLE!'], slime: ['SPLOTCH!', 'HUG!'], bat: ['FLAP!'], yeti: ['OOF!'], ghost: ['BRRR!'], mummy: ['MMMF!'], moth: ['LAMP!'], garg: ['CRUNCH!'], dopp: ['SNAP!'], wiz: ['POOF!'], beetle: ['CLANK!'], turret: ['BOOM!'], spike: ['OUCH!'], lord: ['DENIED!'] };
+const dentText = n => 'DENTED! ' + (n > 1 ? n + ' MORE HITS' : 'ONE MORE HIT') + ' AND THE PARCEL BREAKS. THAT COSTS A STAR.';
 function event(e) {
   const s = P.s, [x, y] = cellXY(e.p === undefined ? s.p : e.p);
   switch (e.k) {
     case 'coin': Snd.fx('coin'); burst(x, y, 7, ['#f8d048', '#fff4c0'], 35); floater('+1', x, y - 8, '#f8d048'); break;
     case 'key': Snd.fx('key'); burst(x, y, 12, [e.i ? '#78d0f0' : '#f0787c', '#ffffff'], 45); note((e.i ? 'BLUE' : 'RED') + ' KEY! ALL ' + (e.i ? 'BLUE' : 'RED') + ' GATES ARE OPEN.', '#f8d048', 3); floater((e.i ? 'BLUE' : 'RED') + ' KEY', x, y - 8, '#f8d048'); break;
-    case 'hit': { Snd.fx('hit'); Platform.haptic('heavy'); shake = 4; P.hurtT = 0.4; burst(x, y - 8, 16, ['#c08848', '#8a5230', '#f6f0dc'], 60, 120); const q = QUIPS[e.by] || ['OOF!']; floater(q[s.hits % q.length], x, y - 14, '#ff8088'); if (!save.seen['hit_' + e.by]) { save.seen['hit_' + e.by] = 1; note((MON[e.by] || {}).n + ': ' + (MON[e.by] || {}).r, '#ff8088', 6, 2); } else note((MON[e.by] ? MON[e.by].n + ': ' : '') + 'THE PARCEL GOT DENTED.', '#ff8088', 3, 2); break; }
+    case 'hit': { Snd.fx('hit'); Platform.haptic('heavy'); shake = 4; P.hurtT = 0.4; burst(x, y - 8, 16, ['#c08848', '#8a5230', '#f6f0dc'], 60, 120); const q = QUIPS[e.by] || ['OOF!']; floater(q[s.hits % q.length], x, y - 14, '#ff8088'); if (!save.seen['hit_' + e.by]) { save.seen['hit_' + e.by] = 1; P.next = [(MON[e.by] || {}).n + ': ' + (MON[e.by] || {}).r, '#ff8088']; } note(dentText(s.hp), '#ff8088', 5, 2); break; }
     case 'block': Snd.fx('block'); burst(x, y, 12, ['#9050c0', '#c080f0'], 50); floater('BLOCKED', x, y - 12, '#c080f0'); break;
-    case 'break': { const lost = Run.fault(run, 'break'); if (lost) P.lost++; Snd.fx('breaks'); shake = 7; flash = 0.7; flashC = '#ff5058'; burst(x, y - 8, 40, ['#c08848', '#8a5230', '#f6f0dc', '#f8d048'], 90, 140, 0.9); floater(lost ? '-1 STAR' : 'INSURED!', x, y - 22, lost ? '#ff5058' : '#7cd048'); note(lost ? 'PARCEL BROKEN! -1 STAR. HERE IS A SPARE ONE.' : 'BROKEN, BUT INSURED. HERE IS A SPARE ONE.', '#ff8088', 6, 3); break; }
+    case 'break': { P.next = null; const lost = Run.fault(run, 'break'); if (lost) P.lost++; Snd.fx('breaks'); shake = 7; flash = 0.7; flashC = '#ff5058'; burst(x, y - 8, 40, ['#c08848', '#8a5230', '#f6f0dc', '#f8d048'], 90, 140, 0.9); floater(lost ? '-1 STAR' : 'INSURED!', x, y - 22, lost ? '#ff5058' : '#7cd048'); note(lost ? 'PARCEL BROKEN! -1 STAR. HERE IS A SPARE ONE.' : 'BROKEN, BUT INSURED. HERE IS A SPARE ONE.', '#ff8088', 6, 3); break; }
     case 'late': { const lost = Run.fault(run, 'late'); if (lost) P.lost++; Snd.fx('late'); Platform.haptic('error'); flash = 0.4; flashC = '#e8883a'; floater(lost ? '-1 STAR' : 'EXCUSED!', x, y - 22, lost ? '#ff5058' : '#7cd048'); note(lost ? 'LATE! -1 STAR. THE NEXT ONE GOES IN ' + OVERTIME + ' TURNS.' : 'LATE, BUT WITH A LOVELY EXCUSE.', '#f8a848', 6, 3); break; }
     case 'deliver': if (!s.L.boss) { Snd.fx('deliver'); Platform.haptic('success'); burst(x, y - 4, 26, ['#f8d048', '#f088a8', '#7cd048', '#78d0f0', '#ffffff'], 70, 90, 0.9); if (!isWon(s)) note(P.orders[e.i][1] + ' IS HAPPY. ONE MORE TO GO.', '#7cd048', 4); } else { Snd.fx('sign'); burst(x, y, 24, ['#f6f0dc', '#d8383c', '#f8d048'], 70); if (isWon(s)) { Snd.fx('deliver'); floater('SIGNED!', x, y - 14, '#f8d048'); shake = 5; } } break;
     case 'sign': floater('SIGNED ' + (e.i + 1) + '/3', x, y - 14, '#f8d048'); note(e.i ? '"ONE MORE? THIS IS HARASSMENT!"' : '"I PAID THAT BILL IN 1432!" HE RUNS.', '#f8d048', 5); shake = 4; break;
@@ -1056,9 +1065,9 @@ function drawTitle() {
   const h = Math.abs(Math.sin(time * 9)) * 3, px = ox + 78 + Math.sin(time * 0.8) * 8; const G = ['skel', 'slime', 'ghost', 'cat', 'mummy', 'yeti', 'beetle'], n = Math.floor(time / 9); for (let i = 0; i < 3; i++) spr(G[(n + i) % G.length], px - 24 - i * 19 + Math.sin(time * 3 + i) * 2, ry + 13 - Math.abs(Math.sin(time * 7 + i * 1.3)) * 4);
   spr(save.hero, px, ry + 13 - h); drawParcel(px + 3 + Math.sin(time * 9), ry + 6 - h * 1.5, 'std', 3, 3); if (Math.floor(time * 2) % 4 < 2) text('SORRY!', px + 16, ry + 1, '#f6f0dc', 0, 1, '#120c18');
   let y = ry + 44; const r = save.run, dk = dayKey(), dd = save.daily && save.daily.k === dk;
-  if (r) { button(ox + 9, y, 112, 24, 'CONTINUE\n' + (r.daily ? 'DAILY, ' : '') + 'FLOOR ' + (r.floor + 1) + ' OF 20', () => goTo(() => { run = save.run; resume(); }), { main: 1, col: 'y', id: 'play' }); y += 27; button(ox + 9, y, 112, 17, 'NEW SHIFT', () => askDrop(r, () => { bankOld(); goTo(() => newRun()); }), { id: 'new' }); y += 20; }
+  if (r) { button(ox + 9, y, 112, 24, 'CONTINUE\n' + (r.daily ? stale(r) ? 'OLD DAILY, ' : 'DAILY, ' : '') + 'FLOOR ' + (r.floor + 1) + (stale(r) ? '' : ' OF 20'), () => goTo(() => { run = save.run; resume(); }), { main: 1, col: 'y', id: 'play' }); y += 27; button(ox + 9, y, 112, 17, 'NEW SHIFT', () => askDrop(r, () => { bankOld(); goTo(() => newRun()); }), { id: 'new' }); y += 20; }
   else { button(ox + 9, y, 112, 28, 'START SHIFT', () => goTo(() => newRun()), { main: 1, col: 'y', id: 'play' }); y += 31; }
-  button(ox + 9, y, 112, 20, 'DAILY SHIFT\n' + (dd ? 'DONE: ' + save.daily.score + ' POINTS' : 'ONE TRY A DAY'), () => { if (dd) goTo(() => { run = null; setScene('daily'); }); else if (r) askDrop(r, () => { bankOld(); goTo(() => dailyRun(false)); }); else goTo(() => dailyRun(false)); }, { col: 'r', id: 'daily' }); y += 23;
+  const go = !dd && r && r.daily === dk; button(ox + 9, y, 112, 20, go ? 'CONTINUE DAILY\nFLOOR ' + (r.floor + 1) + ' OF 20' : 'DAILY SHIFT\n' + (dd ? 'DONE: ' + save.daily.score + ' POINTS' : 'ONE TRY A DAY'), () => { if (dd) goTo(() => { run = null; setScene('daily'); }); else if (go) goTo(() => { run = save.run; resume(); }); else if (r) askDrop(r, () => { bankOld(); goTo(() => dailyRun(false)); }); else goTo(() => dailyRun(false)); }, { col: 'r', id: 'daily' }); y += 23;
   button(ox + 9, y, 55, 18, 'DEPOT', () => goTo(() => setScene('depot')), { id: 'depot' }); button(ox + 66, y, 55, 18, 'TENANTS', () => goTo(() => { dirPage = 0; setScene('dir'); }), { id: 'dir' }); y += 22;
   coinIcon(ox + 10, y); text(save.bank + ' SAVED', ox + 19, y + 1, '#f8d048'); text('BEST ' + save.best, ox + 120, y + 1, '#c8ccd8', 2); button(ox + CW - 16, sT + 3, 14, 14, '', () => { paused = true; Snd.fx('click'); }, { id: 'menu' }); bars(ox + CW - 13, sT + 6);
 }
@@ -1106,6 +1115,7 @@ const nearby = () => P.s.m.find(m => m.k !== 'cat' && dist(m.p, P.s.p) <= 2);
 function hint() {
   const s = P.s; if (aim) return ['POGO: SWIPE OR TAP WHERE TO JUMP.', '#7cd048']; if (P.msgT > 0 && P.msg && P.msgP > 1) return P.msg; if (!run.lesson && !save.seen.bump && nearby()) return ['DO NOT WALK INTO TENANTS: A BUMP DENTS THE PARCEL. SO DO RED AND ORANGE CELLS.', '#f8a848']; if (P.msgT > 0 && P.msg) return P.msg;
   if (run.lesson && run.floor === 0) { const y = s.p / GW | 0; if (P.moved < 2) return ['SWIPE ANYWHERE TO TAKE A STEP. OR TAP THE NEXT CELL.', '#f8d048']; if (y > 4) return ['DO NOT WALK INTO TENANTS: A BUMP DENTS THE PARCEL. SO DO RED AND ORANGE CELLS.', '#f8a848']; if (y > 2) return ['HE MOVES ONLY WHEN YOU MOVE. PRESS WAIT TO LET HIM PASS.', '#f8d048']; return ['CARRY THE PARCEL TO GERALD. WALK INTO HIM.', '#f8d048']; }
+  if (isWon(s)) return [s.L.boss ? 'ALL THREE SIGNED!' : 'DELIVERED!', '#7cd048'];
   if (P.s.L.boss) return ['CATCH THE LANDLORD: ' + (3 - stage(s)) + (stage(s) === 2 ? ' SIGNATURE LEFT.' : ' SIGNATURES LEFT.'), '#c8ccd8'];
   if (P.moved < 1 && run.floor < 4) return ['TAP ANY TENANT TO SEE HOW IT MOVES.', '#c8ccd8']; const l = P.orders.slice(0, s.L.stops.length).filter((o, i) => !(s.mask >> i & 1)); return ['FOR ' + l.map(o => o[1]).join(' AND ') + (l.length === 1 ? ': ' + l[0][3] : ''), '#a8a0b8'];
 }
@@ -1127,7 +1137,7 @@ function drawReview() {
 function drawShop() {
   bg('#201420', '#2a1a2c'); let y = sT + Math.max(4, (H - sT - sB - 236) / 2); const ids = Run.offers(run); text('GREMLIN & SONS', ox + 5, y + 1, '#f8a848', 0, 1, '#120c18'); text('SLIGHTLY USED GEAR', ox + 5, y + 10, '#a8a0b8'); coinIcon(ox + 115 - measure('' + run.coins), y + 1); text(run.coins, ox + 124, y + 2, '#f8d048', 2); y += 20;
   ids.forEach((id, i) => { const g = GEAR[id], pr = Run.price(run, id), had = run.bought.includes(id), can = run.coins >= pr; panel(ox + 5, y, 120, 48, had ? '#1e2c22' : '#2a2038', had ? '#2e8048' : '#6a5a88'); R8(cx, '#120c18', ox + 9, y + 5, 16, 16); cx.drawImage(ICO[id], ox + 11, y + 7); text(g.n, ox + 29, y + 5, '#ffffff'); para(g.d.replace('POCKET: ', ''), ox + 29, y + 14, 92, '#c8ccd8', 0, 8); if (g.act) text('FOR POCKET', ox + 9, y + 38, '#7cd048');
-    if (had) text('YOURS', ox + 120, y + 38, '#7cd048', 2); else button(ox + 84, y + 31, 38, 15, 'BUY ' + pr, () => buy(id, pr), { id: 'buy' + i, col: can ? 'y' : '', off: !can, icon: null }); y += 50; });
+    if (had) text(g.act && !run.pocket.includes(id) ? 'GONE' : 'YOURS', ox + 120, y + 38, '#7cd048', 2); else button(ox + 84, y + 31, 38, 15, 'BUY ' + pr, () => buy(id, pr), { id: 'buy' + i, col: can ? 'y' : '', off: !can, icon: null }); y += 50; });
   const sp = Run.price(run, 'star'), full = run.stars >= MAX_STARS, sb = run.bought.includes('star'); button(ox + 5, y + 1, 120, 17, sb ? 'REVIEWER THANKS YOU' : 'BRIBE: +1 STAR FOR ' + sp, () => { if (run.coins < sp || full || sb) { Snd.fx('nope'); return; } run.coins -= sp; run.stars++; run.bought.push('star'); Snd.fx('star'); store(); }, { id: 'bribe', off: full || sb || run.coins < sp, col: 'r' }); y += 21;
   const rp = Run.rerollPrice(run); stars(ox + 8, y, run.stars, MAX_STARS); y += 9; button(ox + 5, y, 48, 24, 'RESTOCK\nFOR ' + rp, () => { if (run.coins < rp) { Snd.fx('nope'); return; } run.coins -= rp; run.reroll++; Snd.fx('page'); store(); }, { id: 'reroll', off: run.coins < rp }); button(ox + 56, y, 69, 24, 'CARRY ON', () => goTo(() => { run.shopped = run.floor; store(); setScene('bill'); }), { main: 1, col: 'y', id: 'leave' }); prepare(run, 6);
 }
@@ -1178,7 +1188,7 @@ function sideHelp() { // wide windows: the keys are listed next to the game
 function frame(dt) {
   time += dt; sceneT += dt; buttons = []; cx.imageSmoothingEnabled = false;
   if (scene === 'play' && P && !paused) {
-    P.msgT -= dt; P.hurtT = Math.max(0, P.hurtT - dt); P.bumpT = Math.max(0, P.bumpT - dt); if (P.anim) { P.anim.t += dt; if (P.anim.t >= P.anim.d) { P.anim = null; P.pv = {}; P.view = []; if (P.queue !== null && !P.done && !run.over) { const q = P.queue; P.queue = null; act(q); } } }
+    P.msgT -= dt; if (P.msgT <= 0 && P.next) { const n = P.next; P.next = null; note(n[0], n[1], 5, 1); } P.hurtT = Math.max(0, P.hurtT - dt); P.bumpT = Math.max(0, P.bumpT - dt); if (P.anim) { P.anim.t += dt; if (P.anim.t >= P.anim.d) { P.anim = null; P.pv = {}; P.view = []; if (P.queue !== null && !P.done && !run.over) { const q = P.queue; P.queue = null; act(q); } } }
     if (run.over && !P.done) { P.done = 0.001; P.fired = 1; } if (P.done && !wipeTo) { P.done += dt; if (P.done > (P.fired ? 1.3 : 1)) goTo(P.fired ? fired : floorDone); }
   }
   if (!paused) fxTick(dt); if (toastT > 0) toastT -= dt; 
@@ -1245,7 +1255,7 @@ home(); if (DEMO) { save.lesson = 1; } requestAnimationFrame(loop);
 { const s = QUERY.get('seed'); if (s && /^\d+$/.test(s)) { save.lesson = 1; run = Run.create({ seed: +s, hero: save.hero, bag: save.bag, grade: save.grade }); save.run = run; setScene('bill'); } }
 
 window.GAME_DEBUG = {
-  get scene() { return scene; }, get run() { return run; }, get save() { return save; }, get P() { return P; }, get s() { return P && P.s; }, get paused() { return paused; }, get ask() { return ask; }, get toast() { return toastT > 0 ? toast : ''; }, remark: () => { P.msgT = 0; marks(); }, get hint() { return P && hint()[0]; }, get low() { return P && P.low; }, get busy() { return !!(wipeTo || wipe > 0 || P && P.anim); }, get buttons() { const r = cv.getBoundingClientRect(); return buttons.map(b => ({ id: b.id, off: !!b.o.off, x: r.left + (b.x + b.w / 2) * r.width / W, y: r.top + (b.y + b.h / 2) * r.height / H })); },
+  get scene() { return scene; }, get run() { return run; }, get save() { return save; }, get P() { return P; }, get s() { return P && P.s; }, get paused() { return paused; }, get ask() { return ask; }, get toast() { return toastT > 0 ? toast : ''; }, dentText, remark: () => { P.msgT = 0; marks(); }, get hint() { return P && hint()[0]; }, get low() { return P && P.low; }, get busy() { return !!(wipeTo || wipe > 0 || P && P.anim); }, get buttons() { const r = cv.getBoundingClientRect(); return buttons.map(b => ({ id: b.id, off: !!b.o.off, x: r.left + (b.x + b.w / 2) * r.width / W, y: r.top + (b.y + b.h / 2) * r.height / H })); },
   cell(p) { const r = cv.getBoundingClientRect(), [x, y] = cellXY(p); return [r.left + x * r.width / W, r.top + y * r.height / H]; }, solve: () => solve(P.s, { cap: 4000, hit: 6 }), act, tick(sec) { manual = true; for (let t = 0; t < sec; t += 1 / 30) frame(1 / 30); }, live() { manual = false; last = 0; },
   start(floor, o) { save.lesson = 1; run = Run.create(Object.assign({ seed: 7, hero: save.hero, bag: save.bag, grade: 0 }, o || {})); run.floor = floor || 0; if (o && o.gear) o.gear.forEach(id => Run.give(run, id)); if (o && o.stars) run.stars = o.stars; if (o && o.coins) run.coins = o.coins; save.run = run; prepare(run, 20000); setScene('bill'); }, play() { beginFloor(); }, go: n => setScene(n), snd: Snd, share: shareText, size: () => [W, H, S, sT, sB], data: { ORDERS, GEAR, MON, MON_LIST, HEROES, BAGS, GRADES, PTYPE, RANKS, LATE_LINES, BROKE_LINES, PERFECT_LINES, Run, BOSS_ORDER },
   prep: () => prep, pages: () => billPages, page: n => { billPage = n; }, askFor, askDrop, note, say, tapInfo, set(o) { if ('rev' in o) rev = o.rev; if ('end' in o) endInfo = o.end; if ('sceneT' in o) sceneT = o.sceneT; if ('paused' in o) paused = o.paused; if ('ask' in o) ask = o.ask; if ('dirPage' in o) dirPage = o.dirPage; if ('depot' in o) Object.assign(depotI, o.depot); if ('toast' in o) { toast = o.toast; toastT = o.toast ? 2 : 0; } }, shift: closeShift, ordersNow,

@@ -663,6 +663,8 @@ function onEvent(S, e) {
   }
 }
 const Field = {
+  // painting order: giants first, so that small bodies stay visible in front of them
+  order(S) { const all = []; for (let o = 0; o < 3; o++) for (const b of S.orb[o]) all.push([o, b]); return all.sort((p, q) => itemR(q[1]) - itemR(p[1]) || p[1].id - q[1].id); },
   // where a flying body is right now, in world coordinates
   flyPos(f, V) {
     const k = 1 - f.t / f.T, to = pol(f.o, f.a);
@@ -697,9 +699,7 @@ const Field = {
     }
     if (aim && aim.R) { g.setLineDash([4, 5]); g.strokeStyle = '#fff'; g.globalAlpha = 0.45; g.lineWidth = 1.5; const p = pol(aim.o, aim.a); g.beginPath(); g.arc(p[0], p[1], aim.R, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
     // bodies
-    const all = []; for (let o = 0; o < 3; o++) for (const b of S.orb[o]) all.push([o, b]);
-    all.sort((p, q) => itemR(q[1]) - itemR(p[1]) || p[1].id - q[1].id); // small ones stay visible in front of giants
-    for (const [o, b] of all) {
+    for (const [o, b] of Field.order(S)) {
       const ex = (S.rem || 0) * Sim.speed(S, o) * Sim.own(b), p = pol(o, b.a + ex), pop = b.age < 0.35 ? 0.55 + 0.45 * backOut(b.age / 0.35) : 1;
       const hap = b.age < 0.9 && b.t > 1 && S.tick > 60 ? 1 : 0, mt = aim && aim.on === b.id;
       if (mt) { g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.globalAlpha = 0.7 + 0.3 * Math.sin(T * 10); g.beginPath(); g.arc(p[0], p[1], itemR(b) + 6, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -763,7 +763,7 @@ const goalText = q => q.g === 'make' ? (q.n > 1 ? 'Make ' + q.n + ' × ' + TIERS
 const goalIcon = (g, q, x, y, r) => {
   if (q.g === 'make') drawBody(g, { k: 'b', t: q.t }, x, y, q.t === 8 ? r * 0.72 : r, { T: UI.T, id: 3, mood: 1 });
   else if (q.g === 'clear') drawBody(g, { k: 'w', t: 0 }, x, y, r * 0.8, { T: 0, id: 1 });
-  else if (q.g === 'chain') drawBody(g, { k: 'c', t: 0 }, x + 3, y, r * 0.9, { T: UI.T, dir: -0.6 });
+  else if (q.g === 'chain') drawBody(g, { k: 'c', t: 0 }, x + 7, y - 2, r * 0.8, { T: UI.T, dir: -0.6 });
   else if (q.g === 'nova') drawBody(g, { k: 'b', t: TOP }, x, y, r, { T: UI.T, id: 3, mood: 1 });
   else if (q.g === 'pull') { drawBody(g, { k: 'b', t: 4 }, x - 2, y, r * 0.75, { T: UI.T, id: 3 }); g.strokeStyle = '#fff'; g.lineWidth = 1.3; g.globalAlpha *= 0.7; g.beginPath(); g.arc(x - 2, y, r * 1.15, -0.9, 0.9); g.stroke(); g.globalAlpha /= 0.7; }
   else star5(g, x, y, r * 0.9, 1);
@@ -790,7 +790,7 @@ const Screens = {
     const y = H - UI.bot - 292, d = Save.d, key = dayKey(), open = LEVELS.length, done = Object.keys(d.stars).length;
     btn(g, 'play', 45, y, 300, 64, d.run ? 'CONTINUE' : 'PLAY', () => d.run ? Game.resume() : Game.playMain(), { main: 1, size: 23, sub: d.run ? 'endless run · ' + fmt(d.run.score) : d.best ? 'endless · best ' + fmt(d.best) : undefined });
     btn(g, 'sky', 45, y + 76, 300, 56, 'Constellations', () => { UI.page = clamp(UI.page, 0, 5); UI.go('map'); }, { sub: done + ' of ' + open + ' puzzles · ' + Save.stars() + ' stars' });
-    btn(g, 'daily', 45, y + 142, 300, 56, 'Daily Sky', () => d.daily[key] ? UI.go('daily') : Game.dailyDoor(), { sub: d.daily[key] ? 'done today · ' + fmt(d.daily[key].s) : 'same sky for everyone · one try' });
+    btn(g, 'daily', 45, y + 142, 300, 56, 'Daily Sky', () => Game.dailyDoor(), { sub: Game.oldSky() || d.drun && d.drun.key === key ? 'your sky is waiting · ' + (DAILY_N - d.drun.S.used) + ' left' : d.daily[key] ? 'done today · ' + fmt(d.daily[key].s) : 'same sky for everyone · one try' });
     btn(g, 'codex', 45, y + 208, 94, 46, 'Codex', () => UI.go('codex'), { size: 14.5 }); btn(g, 'themes', 148, y + 208, 94, 46, 'Themes', () => UI.go('themes'), { size: 14.5 }); btn(g, 'more', 251, y + 208, 94, 46, 'Options', () => UI.go('options'), { size: 14.5 });
   },
   map(g) {
@@ -823,9 +823,10 @@ const Screens = {
       txt(g, t.name, 108, m - 10, 17, '#fff', 'left', 750); g.globalAlpha = own ? 0.7 : 0.85; txt(g, own ? (Save.d.theme === k ? 'In use' : 'Tap to use') : t.how, 108, m + 12, 13.5, '#fff', 'left', 550, 240); g.globalAlpha = 1; });
   },
   dailyintro(g) {
-    back(g, () => UI.go('title')); head(g, 'Daily Sky'); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 200, nw = !Save.d.lesson; panel(g, 25, y, 340, 400);
-    drawBody(g, { k: 'b', t: 8 }, 195, y + 62, 32, { T: UI.T, id: 2, mood: 0 }); txt(g, 'One sky, one counted try', 195, y + 122, 21, '#fff', 'center', 800, 300); wrap(g, DAILY_N + ' bodies, no timer, the same for everyone today. You may leave and come back until midnight.', 195, y + 152, 290, 14.5, 'rgba(255,255,255,.8)');
-    if (nw) { txt(g, 'New here? The lesson takes a minute.', 195, y + 218, 14.5, TH.acc, 'center', 700); btn(g, 'lessonfirst', 45, y + 240, 300, 60, 'Lesson first', () => Game.lessonThen({ scr: 'dailyintro' }), { main: 1, size: 19 }); btn(g, 'dstart', 45, y + 316, 300, 50, 'Start anyway', () => Game.start('daily'), { size: 16 }); }
+    back(g, () => UI.go('title')); head(g, 'Daily Sky'); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 200, nw = !Save.d.lesson, old = Game.oldSky(); panel(g, 25, y, 340, 400);
+    drawBody(g, { k: 'b', t: 8 }, 195, y + 62, 32, { T: UI.T, id: 2, mood: 0 }); txt(g, old ? 'An unfinished sky' : 'One sky, one counted try', 195, y + 122, 21, '#fff', 'center', 800, 300); wrap(g, old ? 'Your sky of ' + old.key + ' is unfinished: ' + fmt(old.S.score) + ' points, ' + (DAILY_N - old.S.used) + ' bodies left. Starting today’s sky closes it with that score.' : dayKey() + '. ' + DAILY_N + ' bodies, no timer, the same for everyone. You may leave and come back.', 195, y + 152, 290, 14.5, 'rgba(255,255,255,.8)');
+    if (old) { btn(g, 'dold', 45, y + 240, 300, 60, 'Finish that sky', () => Game.start('daily', 0, old.key), { main: 1, size: 19 }); btn(g, 'dstart', 45, y + 316, 300, 50, 'Start today’s sky', () => Game.start('daily'), { size: 16 }); }
+    else if (nw) { txt(g, 'New here? The lesson takes a minute.', 195, y + 218, 14.5, TH.acc, 'center', 700); btn(g, 'lessonfirst', 45, y + 240, 300, 60, 'Lesson first', () => Game.lessonThen({ scr: 'dailyintro' }), { main: 1, size: 19 }); btn(g, 'dstart', 45, y + 316, 300, 50, 'Start anyway', () => Game.start('daily'), { size: 16 }); }
     else { btn(g, 'dstart', 45, y + 240, 300, 60, 'Start today’s sky', () => Game.start('daily'), { main: 1, size: 19 }); btn(g, 'home', 45, y + 316, 300, 50, 'Not now', () => UI.go('title'), { size: 16 }); }
   },
   options(g) {
@@ -841,15 +842,15 @@ const Screens = {
     rows.forEach((r, i) => { drawBody(g, r[0], 52, y + 22 + i * sp, Math.min(19, itemR(r[0])), { T: UI.T, id: i + 1, dir: 0 }); wrap(g, r[1], 90, y + 6 + i * sp, w, 14.5, 'rgba(255,255,255,.9)', 'left', 19); });
   },
   daily(g) {
-    const d = Save.d, r = d.daily[dayKey()] || { s: 0, t: 1, c: 0 }; back(g, () => UI.go('title')); head(g, 'Daily Sky'); const y = UI.top + (UI.H - UI.top) * 0.12;
-    txt(g, dayKey(), 195, y + 8, 15, 'rgba(255,255,255,.65)'); drawBody(g, { k: 'b', t: r.t || 1 }, 195, y + 88, Math.max(26, VR[r.t || 1]) * 1.25, { T: UI.T, id: 2, mood: 1 }); txt(g, fmt(r.s), 195, y + 172, 46, '#fff', 'center', 850); txt(g, 'biggest ' + TIERS[r.t || 1].name + ' · chain ×' + r.c, 195, y + 208, 15.5, 'rgba(255,255,255,.8)'); txt(g, 'Streak: ' + Game.streak() + (Game.streak() === 1 ? ' day' : ' days'), 195, y + 234, 15.5, TH.acc, 'center', 700);
-    btn(g, 'share', 45, y + 268, 300, 60, 'Share result', () => Game.share(), { main: 1, size: 19 }); btn(g, 'practice', 45, y + 340, 300, 50, 'Practise this sky', () => Game.start('daily', 1), { size: 16 }); btn(g, 'home', 45, y + 402, 300, 50, 'Menu', () => UI.go('title'), { size: 16 }); txt(g, UI.note || 'A new sky at midnight', 195, y + 474, 14, 'rgba(255,255,255,.7)');
+    const d = Save.d, day = Game.cardDay, r = d.daily[day]; if (!r) { Game.dailyDoor(); return; } back(g, () => UI.go('title')); head(g, 'Daily Sky'); const y = UI.top + (UI.H - UI.top) * 0.12;
+    txt(g, day, 195, y + 8, 15, 'rgba(255,255,255,.65)'); drawBody(g, { k: 'b', t: r.t || 1 }, 195, y + 88, Math.max(26, VR[r.t || 1]) * 1.25, { T: UI.T, id: 2, mood: 1 }); txt(g, fmt(r.s), 195, y + 172, 46, '#fff', 'center', 850); txt(g, 'biggest ' + TIERS[r.t || 1].name + ' · chain ×' + r.c, 195, y + 208, 15.5, 'rgba(255,255,255,.8)'); txt(g, 'Streak: ' + Game.streak() + (Game.streak() === 1 ? ' day' : ' days'), 195, y + 234, 15.5, TH.acc, 'center', 700);
+    btn(g, 'share', 45, y + 268, 300, 60, 'Share result', () => Game.share(), { main: 1, size: 19 }); const now = day === dayKey(); if (now) btn(g, 'practice', 45, y + 340, 300, 50, 'Practise this sky', () => Game.start('daily', 1, day), { size: 16 }); else btn(g, 'today', 45, y + 340, 300, 50, 'Go to today’s sky', () => Game.dailyDoor(), { size: 16 }); btn(g, 'home', 45, y + 402, 300, 50, 'Menu', () => UI.go('title'), { size: 16 }); txt(g, UI.note || (now ? 'A new sky at midnight' : 'A new sky is up'), 195, y + 474, 14, 'rgba(255,255,255,.7)');
   },
   pause(g) {
     dim(g, 0.66); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 220, G = Game; panel(g, 25, y, 340, 440); txt(g, 'Paused', 195, y + 40, 26, '#fff', 'center', 800); const S = G.S;
-    txt(g, G.mode === 'level' ? 'Puzzle ' + (G.lv + 1) + ' · ' + LEVELS[G.lv].name : G.mode === 'daily' ? 'Daily Sky' : 'Score ' + fmt(S.score), 195, y + 70, 15, 'rgba(255,255,255,.7)');
+    txt(g, G.mode === 'level' ? 'Puzzle ' + (G.lv + 1) + ' · ' + LEVELS[G.lv].name : G.mode === 'daily' ? 'Daily Sky · ' + G.dkey : 'Score ' + fmt(S.score), 195, y + 70, 15, 'rgba(255,255,255,.7)');
     btn(g, 'resume', 45, y + 96, 300, 60, 'Resume', () => G.unpause(), { main: 1, size: 20 }); toggles(g, y + 170); btn(g, 'help', 45, y + 230, 300, 48, 'How it works', () => { G.wasPaused = 1; UI.go('help'); }, { size: 16 });
-    const rs = { size: 16, off: G.mode === 'daily' && !G.practice }; if (G.mode === 'endless' || S.used > 9) btn2(g, 'restart', 45, y + 290, 300, 48, 'Restart', G.mode === 'endless' ? 'Tap again to end this run' : 'Tap again to start over', () => G.restart(), rs); else btn(g, 'restart', 45, y + 290, 300, 48, 'Restart', () => G.restart(), rs); btn(g, 'home', 45, y + 350, 300, 48, 'Menu', () => G.quit(), { size: 16 }); txt(g, G.mode === 'endless' ? 'Your run is saved' : G.mode === 'daily' && !G.practice ? 'Your sky is saved until midnight' : 'Leaving drops this attempt', 195, y + 418, 13, 'rgba(255,255,255,.55)');
+    const rs = { size: 16, off: G.mode === 'daily' && !G.practice }; if (G.mode === 'endless' || S.used > 9) btn2(g, 'restart', 45, y + 290, 300, 48, 'Restart', G.mode === 'endless' ? 'Tap again to end this run' : 'Tap again to start over', () => G.restart(), rs); else btn(g, 'restart', 45, y + 290, 300, 48, 'Restart', () => G.restart(), rs); btn(g, 'home', 45, y + 350, 300, 48, 'Menu', () => G.quit(), { size: 16 }); txt(g, G.mode === 'endless' ? 'Your run is saved' : G.mode === 'daily' && !G.practice ? 'Your sky is saved' : 'Leaving drops this attempt', 195, y + 418, 13, 'rgba(255,255,255,.55)');
   },
   result(g) { // level finished
     const S = Game.S, a = UI.age(), win = S.end === 'win', L = LEVELS[Game.lv]; dim(g, Math.min(0.62, a)); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 190; g.globalAlpha = clamp(a * 3, 0, 1); panel(g, 25, y, 340, 380);
@@ -862,7 +863,7 @@ const Screens = {
   over(g) {
     const S = Game.S, a = UI.age(), dl = Game.mode === 'daily'; dim(g, Math.min(0.66, a)); g.globalAlpha = clamp(a * 3, 0, 1); const y = UI.top + (UI.H - UI.top - UI.bot) / 2 - 225; panel(g, 25, y, 340, 450);
     txt(g, S.why === 'star' ? 'It fell into the star' : 'The sky is set', 195, y + 40, 23, '#fff', 'center', 800, 300); drawBody(g, { k: 'b', t: S.bestTier || 1 }, 195, y + 112, Math.max(24, VR[S.bestTier || 1]), { T: UI.T, id: 2, mood: 1 }); txt(g, 'biggest: ' + TIERS[S.bestTier || 1].name, 195, y + 170, 14.5, 'rgba(255,255,255,.75)');
-    txt(g, fmt(S.score * clamp(a * 1.4, 0, 1)), 195, y + 210, 44, '#fff', 'center', 850); txt(g, Game.newBest ? 'New record!' : dl ? (Game.practice ? 'Practice, not counted' : 'Daily Sky ' + dayKey()) : 'Best ' + fmt(Save.d.best), 195, y + 243, 15, Game.newBest ? TH.acc : 'rgba(255,255,255,.7)', 'center', 700); txt(g, 'chain ×' + S.bestChain + '  ·  ' + S.merges + ' merges  ·  ' + S.pulls + ' tugs', 195, y + 268, 14, 'rgba(255,255,255,.7)');
+    txt(g, fmt(S.score * clamp(a * 1.4, 0, 1)), 195, y + 210, 44, '#fff', 'center', 850); txt(g, Game.newBest ? 'New record!' : dl ? (Game.practice ? 'Practice, not counted' : 'Daily Sky ' + Game.dkey) : 'Best ' + fmt(Save.d.best), 195, y + 243, 15, Game.newBest ? TH.acc : 'rgba(255,255,255,.7)', 'center', 700); txt(g, 'chain ×' + S.bestChain + '  ·  ' + S.merges + ' merges  ·  ' + S.pulls + ' tugs', 195, y + 268, 14, 'rgba(255,255,255,.7)');
     if (dl) { btn(g, 'share', 45, y + 292, 300, 60, 'Share result', () => Game.share(), { main: 1, size: 19 }); btn(g, 'home', 45, y + 366, 300, 48, 'Menu', () => Game.quit(), { size: 16 }); txt(g, UI.note, 195, y + 430, 13, 'rgba(255,255,255,.75)'); }
     else { btn(g, 'restart', 45, y + 292, 300, 60, 'Play again', () => Game.restart(), { main: 1, size: 19 }); btn(g, 'home', 45, y + 366, 300, 48, 'Menu', () => Game.quit(), { size: 16 }); } g.globalAlpha = 1; UI.drawToast(g, UI.H - UI.bot - 78);
   },
@@ -877,17 +878,30 @@ const Game = {
   after: null, // where the lesson leads: {mode, a} or {scr}
   playMain() { if (Save.d.lesson) Game.start('endless'); else Game.lessonThen({ mode: 'endless' }); },
   lessonThen(next) { Game.after = next; Game.start('lesson'); },
-  dailyDoor() { const r = Save.d.drun; if (r && r.key === dayKey()) Game.start('daily'); else UI.go('dailyintro'); },
+  // ---- Daily Sky: a sky belongs to the day it was started on, whatever the clock says later
+  cardDay: '',
+  card(key) { Game.cardDay = key; UI.go('daily'); },
+  oldSky() { const r = Save.d.drun; return r && r.S && r.key !== dayKey() && !Save.d.daily[r.key] ? r : null; },
+  dailyDoor() { const k = dayKey(), r = Save.d.drun; if (Save.d.daily[k]) Game.card(k); else if (r && r.key === k) Game.start('daily'); else UI.go('dailyintro'); },
+  recordDaily(key, S) {
+    const d = Save.d; if (d.daily[key]) return; d.daily[key] = { s: S.score, t: S.bestTier, c: S.bestChain };
+    if (key > d.lastDaily) { const y = new Date(key + 'T12:00:00'); y.setDate(y.getDate() - 1); d.streak = d.lastDaily === dayKey(y) ? d.streak + 1 : 1; d.lastDaily = key; }
+    if (d.drun && d.drun.key === key) d.drun = null;
+  },
   // a run's score counts towards the record however the run is left
   bank(S) { const d = Save.d; if (!S || S.mode !== 'endless' || DEMO) return; d.best = Math.max(d.best, S.score); },
-  start(mode, a) {
+  start(mode, a, key) {
+    if (mode === 'daily') { // a: practice, allowed only for a day whose counted try is over
+      key = key || dayKey(); if (a && !Save.d.daily[key]) { UI.go('dailyintro'); return; } if (!a && Save.d.daily[key]) { Game.card(key); return; }
+      const r = Save.d.drun; if (!a && r && r.key !== key) Game.recordDaily(r.key, r.S); // an older unfinished sky closes with the score it has
+    }
     if (mode === 'level' && !Save.d.lesson) { Game.lessonThen({ mode, a }); return; } // newcomers learn to launch first
     Fx.reset(); UI.toast = null; Game.mode = mode; Game.practice = 0; Game.acc = 0; Game.endT = 0; Game.aim = null; Game.pend = null; Game.paused = false; Game.wasPaused = 0; Game.newBest = 0; Game.les = null; Game.kb = { o: 1, a: TAU / 4 };
     if (mode === 'endless') { const s = Game.seed !== null ? Game.seed : (Math.random() * 2147483647) | 0; Game.bank(Save.d.run); Game.S = Sim.create({ mode, seed: s }); Game.S.best0 = Save.d.best; Save.d.runs++; Save.d.run = null; }
     if (mode === 'level') {
       Game.lv = a; if (Game.fail.lv !== a) Game.fail = { lv: a, n: 0 }; const extra = Math.min(9, (Game.fail.n / 2 | 0) * 3); Game.S = Sim.create(levelOpt(a, PARS[a][0] + extra)); const o = Game.S.open; Game.kb.o = o[1] ? 1 : 0; const L = LEVELS[a]; if (extra) UI.tip('A little help', extra + ' more bodies this time.'); else if (L.tip) UI.tip(L.name, L.tip);
     }
-    if (mode === 'daily') { Game.dkey = dayKey(); const r = Save.d.drun; if (!a && r && r.key === Game.dkey) { Game.S = Game.revive(r.S); } else { Game.S = Sim.create(dailyOpt(Game.dkey)); UI.tip('Daily Sky', DAILY_N + ' bodies, no timer. Everyone gets this same sky today.'); } Game.practice = a ? 1 : 0; }
+    if (mode === 'daily') { Game.dkey = key; const r = Save.d.drun; if (!a && r && r.key === Game.dkey) { Game.S = Game.revive(r.S); } else { Game.S = Sim.create(dailyOpt(Game.dkey)); UI.tip('Daily Sky ' + key, DAILY_N + ' bodies, no timer. Everyone gets this same sky.'); } Game.practice = a ? 1 : 0; }
     if (mode === 'lesson') { Game.S = Sim.create({ mode: 'lesson', seed: 7, seq: [1], start: [[1, 90, 1]] }); Game.les = { st: 0, t: 0, miss: 0, msg: '' }; }
     Save.put(); UI.go('play');
   },
@@ -896,7 +910,7 @@ const Game = {
   restart() {
     const S = Game.S, d = Save.d; let note = null;
     if (Game.mode === 'endless' && S && !S.end && UI.scr === 'pause') { Game.bank(S); d.run = null; note = S.score; }
-    Game.start(Game.mode, Game.mode === 'level' ? Game.lv : Game.mode === 'daily' ? 1 : undefined);
+    Game.start(Game.mode, Game.mode === 'level' ? Game.lv : Game.mode === 'daily' ? 1 : undefined, Game.dkey);
     if (note) { UI.tip(note >= d.best ? 'Record kept: ' + fmt(note) : 'Last run: ' + fmt(note), 'It counts. Here is a fresh sky.'); Game.awards(); Save.put(); }
   },
   pause() { if (UI.scr !== 'play' || !Game.S || Game.S.end) return; Game.paused = true; Game.aim = null; Game.pend = null; Game.keep(); UI.go('pause'); },
@@ -906,7 +920,7 @@ const Game = {
   quit() { if (Game.S && !Game.S.end) Game.keep(); Game.S = null; Game.paused = false; UI.go('title'); },
   streak() { const k = dayKey(), y = new Date(); y.setDate(y.getDate() - 1); return Save.d.lastDaily === k || Save.d.lastDaily === dayKey(y) ? Save.d.streak : 0; },
   share() {
-    const key = Game.mode === 'daily' && Game.S && !Game.practice ? Game.dkey : dayKey(), r = Save.d.daily[key] || (Game.S && { s: Game.S.score, t: Game.S.bestTier, c: Game.S.bestChain }); if (!r) return '';
+    const key = UI.scr === 'daily' ? Game.cardDay : Game.dkey, r = Save.d.daily[key]; if (!r) return '';
     const text = 'Orbit Merge · Daily Sky ' + key + '\n' + '🟡'.repeat(Math.min(TOP, r.t)) + '⚫️'.repeat(TOP - Math.min(TOP, r.t)) + '\nScore ' + fmt(r.s) + ' · biggest ' + TIERS[r.t || 1].name + ' · chain ×' + r.c;
     Game.shared = text; Platform.share(text).then(q => { UI.note = q === 'copied' ? 'Copied. Paste it to a friend.' : q === 'shared' ? 'Sent' : ''; }); return text;
   },
@@ -921,8 +935,8 @@ const Game = {
       UI.go('result');
     } else {
       if (Game.mode === 'endless') { Game.newBest = S.score > (S.best0 === undefined ? d.best : S.best0) ? 1 : 0; d.best = Math.max(d.best, S.score); d.run = null; }
-      if (Game.mode === 'daily' && !Game.practice && !d.daily[Game.dkey]) {
-        const y = new Date(Game.dkey + 'T12:00:00'); y.setDate(y.getDate() - 1); d.streak = d.lastDaily === dayKey(y) ? d.streak + 1 : 1; d.lastDaily = Game.dkey; d.daily[Game.dkey] = { s: S.score, t: S.bestTier, c: S.bestChain }; d.drun = null;
+      if (Game.mode === 'daily' && !Game.practice) {
+        Game.recordDaily(Game.dkey, S);
       }
       UI.go('over');
     }
@@ -1016,7 +1030,7 @@ const Game = {
       if (S.calm) txt(g, 'No red orbits', 18, top + 44 + S.goals.length * 24, 13.5, '#ff9a9a', 'left', 650);
     } else if (Game.mode === 'lesson') { if (live) btn(g, 'skip', 18, top + 10, 74, 42, 'Skip', () => Game.lessonEnd(), { size: 15 }); }
     else {
-      txt(g, fmt(S.score), 18, top + 32, 36, '#fff', 'left', 850, 210); txt(g, Game.mode === 'daily' ? (Game.practice ? 'Practice' : 'Daily Sky') : 'Epoch ' + S.epoch + (Save.d.best ? '  ·  best ' + fmt(Math.max(Save.d.best, S.score)) : ''), 18, top + 62, 14, 'rgba(255,255,255,.65)', 'left', 600);
+      txt(g, fmt(S.score), 18, top + 32, 36, '#fff', 'left', 850, 210); txt(g, Game.mode === 'daily' ? (Game.practice ? 'Practice · ' : 'Daily Sky · ') + Game.dkey : 'Epoch ' + S.epoch + (Save.d.best ? '  ·  best ' + fmt(Math.max(Save.d.best, S.score)) : ''), 18, top + 62, 14, 'rgba(255,255,255,.65)', 'left', 600);
       if (Game.mode === 'endless') { const x = 298, y = top + 31, k = clamp(S.meter / S.meterMax, 0, 1); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.arc(x, y, 19, 0, TAU); g.stroke(); g.strokeStyle = '#a8f0ff'; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); g.save(); g.globalAlpha = 0.5 + 0.5 * k; drawBody(g, { k: 'c', t: 0 }, x + 3, y, 8, { T, dir: -0.6 }); g.restore(); }
     }
     if (Fx.banner) { const b = Fx.banner, k = backOut(b.l * 4); g.globalAlpha = clamp((1.5 - b.l) * 3, 0, 1); const y = V.cy - 191 - 12; g.save(); g.translate(195, Math.max(top + 84, y)); g.scale(k, k); g.lineWidth = 5; g.strokeStyle = 'rgba(5,5,20,.8)'; g.font = '850 23px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; const s = 'CHAIN ×' + b.n + '  ' + b.s; g.strokeText(s, 0, 0); g.fillStyle = TH.acc; g.fillText(s, 0, 0); g.restore(); g.globalAlpha = 1; }
@@ -1037,7 +1051,7 @@ const Game = {
   // all sizes in order; reached ones are bright, the goal is ringed
   ladder(g, y) {
     const S = Game.S, goal = S.goals && S.goals.find(q => q.g === 'make'); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(28, y); g.lineTo(362, y); g.stroke();
-    for (let t = 1; t <= TOP; t++) { const x = 30 + (t - 1) * 33, r = 5.5 + t * 0.45; g.globalAlpha = t <= S.bestTier ? 1 : 0.38; drawBody(g, { k: 'b', t }, x, y, r, { T: UI.T, id: t }); g.globalAlpha = 1; if (goal && goal.t === t || !goal && t === S.bestTier + 1) { g.strokeStyle = TH.acc; g.lineWidth = 1.8; g.beginPath(); g.arc(x, y, r + 4, 0, TAU); g.stroke(); } }
+    for (let t = 1; t <= TOP; t++) { const x = 30 + (t - 1) * 33, r = 5.5 + t * 0.45; g.globalAlpha = t <= S.bestTier ? 1 : 0.38; drawBody(g, { k: 'b', t }, x, y, r, { T: UI.T, id: t }); g.globalAlpha = 1; if (goal && goal.t === t || !S.goals && t === S.bestTier + 1) { g.strokeStyle = TH.acc; g.lineWidth = 1.8; g.beginPath(); g.arc(x, y, r + 4, 0, TAU); g.stroke(); } }
   },
   drawLesson(g) {
     const L = Game.les, V = Game.V, T = UI.T, y = Math.max(UI.top + 78, V.cy - 228);
@@ -1136,7 +1150,7 @@ function layout() {
   const w = innerWidth || 390, h = innerHeight || 844, wide = w / h >= 0.7, S = wide ? Math.min(w / 390, h / 780) : Math.min(w / 390, h / 640), dpr = Math.min(2, window.devicePixelRatio || 1);
   const cs = getComputedStyle(safeEl); let st = parseFloat(cs.paddingTop) || 0, sb = parseFloat(cs.paddingBottom) || 0; const N = window.GAME_NATIVE && window.GAME_NATIVE.safe; if (N) { st = Math.max(st, N.top || 0); sb = Math.max(sb, N.bottom || 0); } if (View.fake) [st, sb] = View.fake;
   const H = Math.min(h / S, 900), key = [w, h, dpr, st, sb].join();
-  if (View.key === key) return; View.key = key; View.turn = w / h > 1.3 && h < 500 && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window); if (View.turn && Game.S && UI.scr === 'play') Game.pause();
+  if (View.key === key) return; View.key = key; View.turn = w / h > 1.3 && h < 500 && Math.min(screen.width, screen.height) < 500 && !!window.matchMedia && matchMedia('(pointer: coarse)').matches; if (View.turn && Game.S && UI.scr === 'play') Game.pause();
   Object.assign(View, { S, w, h, dpr, ox: (w - 390 * S) / 2, oy: (h - H * S) / 2 }); View.side = View.ox / S;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
   UI.H = H; UI.top = Math.max(6, (st - View.oy) / S); UI.bot = Math.max(6, (sb - View.oy) / S);
@@ -1148,7 +1162,9 @@ const hit = (x, y) => { if (UI.locked()) return null; for (let i = UI.btns.lengt
 const In = { id: null, touch: false, t0: 0, x: 0, y: 0, on: false, swipe: null,
   off() { return In.touch ? 52 * clamp((performance.now() - In.t0 - 110) / 200, 0, 1) : 0; },
   aim() { if (UI.scr === 'play' && Game.S && !Game.S.end && !(Game.les && Game.les.st >= 4)) Game.aimAt(In.x, In.y - In.off()); },
-  start(x, y, touch) { [x, y] = toL(x, y); In.touch = touch; In.t0 = performance.now(); In.x = x; In.y = y; const b = hit(x, y); In.swipe = [x, y]; if (b) { UI.down = b.off ? null : b.id; In.on = false; return; } UI.down = null; In.on = true; In.aim(); },
+  start(x, y, touch) { [x, y] = toL(x, y); In.touch = touch; In.t0 = performance.now(); In.x = x; In.y = y; const b = hit(x, y); In.swipe = [x, y];
+    // end screens: a press counts only if it begins after a pause, not as part of a drumming finger
+    if (Quiet.busy()) { UI.down = null; In.on = false; return; } if (b) { UI.down = b.off ? null : b.id; In.on = false; return; } UI.down = null; In.on = true; In.aim(); },
   move(x, y) { [In.x, In.y] = toL(x, y); if (In.on) In.aim(); else if (UI.down) { const b = hit(In.x, In.y); if (!b || b.id !== UI.down) UI.down = null; } },
   end(x, y) {
     [In.x, In.y] = toL(x, y); if (In.on) { In.aim(); In.on = false; const a = Game.aim; if (UI.scr === 'play' && a) { Game.launch(a.o, a.raw); Game.aim = null; } }
@@ -1157,20 +1173,23 @@ const In = { id: null, touch: false, t0: 0, x: 0, y: 0, on: false, swipe: null,
   },
   cancel() { In.on = false; In.id = null; UI.down = null; Game.aim = null; },
 };
+const Quiet = { last: -1e9, was: 0, // time since the previous touch, click or key
+  note() { const n = performance.now(); Quiet.was = n - Quiet.last; Quiet.last = n; },
+  busy: () => (UI.scr === 'result' || UI.scr === 'over') && (UI.locked() || Quiet.was < 350) };
 const O = { passive: false };
-cv.addEventListener('touchstart', e => { e.preventDefault(); if (In.id !== null) return; const t = e.changedTouches[0]; In.id = t.identifier; In.start(t.clientX, t.clientY, true); }, O);
+cv.addEventListener('touchstart', e => { e.preventDefault(); Quiet.note(); if (In.id !== null) return; const t = e.changedTouches[0]; In.id = t.identifier; In.start(t.clientX, t.clientY, true); }, O);
 cv.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === In.id) In.move(t.clientX, t.clientY); }, O);
-cv.addEventListener('touchend', e => { e.preventDefault(); Snd.unlock(); for (const t of e.changedTouches) if (t.identifier === In.id) { In.id = null; In.end(t.clientX, t.clientY); } if (!e.touches.length) In.id = null; }, O);
+cv.addEventListener('touchend', e => { e.preventDefault(); Quiet.last = performance.now(); Snd.unlock(); for (const t of e.changedTouches) if (t.identifier === In.id) { In.id = null; In.end(t.clientX, t.clientY); } if (!e.touches.length) In.id = null; }, O);
 cv.addEventListener('touchcancel', e => { e.preventDefault(); In.cancel(); }, O);
 document.addEventListener('gesturestart', e => e.preventDefault(), O);
-cv.addEventListener('mousedown', e => { if (e.button) return; In.start(e.clientX, e.clientY, false); });
+cv.addEventListener('mousedown', e => { if (e.button) return; Quiet.note(); In.start(e.clientX, e.clientY, false); });
 window.addEventListener('mousemove', e => { if (In.id !== null) return; In.touch = false; In.move(e.clientX, e.clientY); const b = hit(In.x, In.y); cv.style.cursor = b && !b.off ? 'pointer' : 'default'; if (!In.on && !e.buttons && UI.scr === 'play' && !DEMO) { if (b) Game.aim = null; else In.aim(); } });
-window.addEventListener('mouseup', e => { if (e.button || In.id !== null) return; Snd.unlock(); In.end(e.clientX, e.clientY); });
+window.addEventListener('mouseup', e => { if (e.button || In.id !== null) return; Quiet.last = performance.now(); Snd.unlock(); In.end(e.clientX, e.clientY); });
 document.addEventListener('click', () => Snd.unlock());
 cv.addEventListener('contextmenu', e => e.preventDefault());
-const press = id => { if (UI.locked()) return false; const b = UI.btns.find(q => q.id === id && !q.off); if (b) { Snd.click(); b.fn(); return true; } return false; };
+const press = id => { if (Quiet.busy()) return false; const b = UI.btns.find(q => q.id === id && !q.off); if (b) { Snd.click(); b.fn(); return true; } return false; };
 window.addEventListener('keydown', e => {
-  const k = e.key; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter'].includes(k)) e.preventDefault(); Snd.unlock();
+  Quiet.note(); const k = e.key; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter'].includes(k)) e.preventDefault(); Snd.unlock();
   if (UI.scr === 'play' && Game.S && !Game.S.end && !(Game.les && Game.les.st >= 4)) {
     const S = Game.S, K = Game.kb, l = k.toLowerCase();
     if (k === 'ArrowLeft' || k === 'ArrowRight') { const d = k === 'ArrowLeft' ? -1 : 1; let o = K.o + (Game.aim ? d : 0); while (o >= 0 && o < 3 && !S.open[o]) o += d; if (o >= 0 && o < 3) K.o = o; if (Game.aim) K.a = Game.aim.raw; Game.setAim(K.o, K.a); }
@@ -1184,7 +1203,8 @@ window.addEventListener('keydown', e => {
   if (UI.scr === 'map' && k === 'ArrowLeft') press('prev'); if (UI.scr === 'map' && k === 'ArrowRight') press('next');
 });
 const away = () => { if (Game.S && UI.scr === 'play' && !DEMO && !Game.noBlur) { if (Game.S.end) Game.finish(); else Game.pause(); } In.cancel(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); Snd.suspend(); } else Snd.unlock(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); Snd.suspend(); } else { In.cancel(); Snd.unlock(); } });
+window.addEventListener('pageshow', () => { In.cancel(); });
 window.addEventListener('pagehide', away); window.addEventListener('blur', away); window.addEventListener('resize', layout);
 function render() {
   const g = G2, d = View.dpr; g.setTransform(d, 0, 0, d, 0, 0); Bg.draw(g, UI.T); UI.btns = [];
@@ -1202,7 +1222,7 @@ let last = 0;
 function frame(t) { requestAnimationFrame(frame); const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; layout(); UI.T += dt; if (In.on && In.touch) In.aim(); Game.update(dt); Snd.tick(); render(); }
 layout(); requestAnimationFrame(frame);
 if (DEMO) { Save.d.seen = { c: 1, h: 1, t: 1, w: 1, red: 1 }; setTimeout(() => { Game.seed = Game.seed === null ? 11 : Game.seed; Game.start('endless'); for (const [o, a, t] of [[2, 0, 7], [2, 2, 5], [1, 1, 6], [1, 3, 4], [0, 4, 3], [2, 4, 8]]) Sim.add(Game.S, o, a, Sim.item(t), true); }, 2500); }
-window.GAME_DEBUG = { Game, Sim, Bot, UI, Save, Snd, Fx, View, In, LEVELS, PARS, STEP, RAD, VR, FS, dayKey,
+window.GAME_DEBUG = { Game, Field, DAILY_N, Sim, Bot, UI, Save, Snd, Fx, View, In, LEVELS, PARS, STEP, RAD, VR, FS, dayKey,
   // screen position (CSS px) of a button or of a place on an orbit
   btn(id) { const b = UI.btns.find(q => q.id === id); return b && { x: View.ox + (b.x + b.w / 2) * View.S, y: View.oy + (b.y + b.h / 2) * View.S }; },
   at(o, a) { return { x: View.ox + (195 + Math.cos(a) * RAD[o] * FS) * View.S, y: View.oy + (Game.V.cy + Math.sin(a) * RAD[o] * FS) * View.S }; },

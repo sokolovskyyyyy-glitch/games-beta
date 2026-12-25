@@ -1,6 +1,6 @@
 // Игра без сети. Версия — хеш содержимого, её ставит web/build.py: новая сборка = новый кэш.
 const PREFIX = 'game-orbitmerge-' + new URL(self.registration.scope).pathname + '-';
-const CACHE = PREFIX + '146e4422b6c1';
+const CACHE = PREFIX + 'b0132e88c79a';
 const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
